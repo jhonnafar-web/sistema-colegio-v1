@@ -70,14 +70,18 @@ input{font:inherit}
 .cuadrebar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#fff;border:1px solid var(--op-line);border-left:6px solid var(--c);border-radius:10px;padding:6px 14px;margin-bottom:10px;font-size:15px}
 .cuadrebar .big{font-size:22px;font-weight:800}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:7px}
-.cand{position:relative;border:1px solid var(--op-line);background:#fff;border-radius:10px;padding:6px 8px 6px 54px;min-height:62px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;transition:transform .05s}
+.cand{position:relative;border:1px solid var(--op-line);background:#fff;border-radius:10px;padding:6px 8px 24px 54px;min-height:70px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;transition:transform .05s}
 .cand:hover{border-color:var(--c);background:#f8fafc}
 .cand:active{transform:scale(.98)}
 .cand .num{position:absolute;left:6px;top:6px;bottom:6px;width:40px;border-radius:7px;background:var(--c);color:#0b1220;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center}
 .cand .nom{font-weight:700;font-size:13.5px;line-height:1.15;padding-right:30px}
 .cand .sup{font-size:10.5px;color:var(--op-muted);line-height:1.15;padding-right:30px}
 .cand .cnt{position:absolute;right:8px;top:4px;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
-.cand .menos{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:700;color:#991b1b;border:1px solid #fecaca;background:#fff5f5;border-radius:6px;padding:1px 6px}
+.cand .acc2{position:absolute;right:6px;bottom:5px;display:flex;gap:4px}
+.cand .menos,.cand .mas{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px}
+.cand .menos{color:#991b1b;border:1px solid #fecaca;background:#fff5f5}
+.cand .mas{color:#1e40af;border:1px solid #bfdbfe;background:#eff6ff}
+.cand .mas:hover{background:#dbeafe}
 .cand .menos:hover{background:#fee2e2}
 .cand.esp{--c:#94a3b8;background:#f8fafc}
 .cand.esp .num{font-size:15px}
@@ -130,7 +134,7 @@ table.t tr.sub td{font-weight:700;border-top:1px solid #cbd5e1}
 .tag{display:none;font-size:1.45vh;font-weight:800;background:var(--c);color:#0b1220;border-radius:99px;padding:.2vh .6vw;letter-spacing:.06em}
 .blk.activo .tag{display:inline-block}
 .rows{flex:1;display:flex;flex-direction:column;gap:.55vh;min-height:0}
-.row{position:relative;display:grid;grid-template-columns:4.4vh minmax(0,1fr) auto;align-items:center;gap:.5vw;height:5.35vh;flex:0 0 auto;padding:0 .5vw 0 .35vw;border-radius:.8vh;background:#172036;overflow:hidden}
+.row{position:relative;display:grid;grid-template-columns:4.4vh minmax(0,1fr) auto;align-items:center;gap:.5vw;height:5.1vh;flex:0 0 auto;padding:0 .5vw 0 .35vw;border-radius:.8vh;background:#172036;overflow:hidden}
 .row .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--cb);transition:width .6s ease}
 .row .num{position:relative;font-weight:800;font-size:2.2vh;background:var(--c);color:#0b1220;border-radius:.6vh;text-align:center;padding:.5vh 0}
 .row .nom{position:relative;font-size:1.72vh;font-weight:650;line-height:1.13;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
@@ -142,8 +146,9 @@ table.t tr.sub td{font-weight:700;border-top:1px solid #cbd5e1}
 .row.nueva{animation:entra .5s ease}
 @keyframes entra{from{opacity:0}to{opacity:1}}
 .especiales{display:flex;flex-direction:column;gap:.55vh;margin-top:.8vh;padding-top:.8vh;border-top:.2vh dashed #334155;flex:0 0 auto}
-.row.e{--c:#94a3b8;--cb:rgba(148,163,184,.22);height:4.6vh}
-.row.e .num{font-size:1.8vh}
+.row.e{--c:#94a3b8;--cb:rgba(148,163,184,.22);height:4.1vh}
+.row.e .num{font-size:1.7vh}
+.row.e .vot{font-size:2.5vh}
 .pub-vacio{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2vh;text-align:center}
 .pub-vacio .a{font-size:6vh;font-weight:800}
 .pub-vacio .b{font-size:3vh;color:#94a3b8}
@@ -281,10 +286,17 @@ function estadoInicial(){
 }
 function votosVacios(){
   const v = {};
-  for (const t of TARJETONES){ v[t.id] = { B:0, N:0 }; for (const p of t.planchas) v[t.id][p[0]] = 0; }
+  for (const t of TARJETONES){ v[t.id] = { B:0, N:0, M:0 }; for (const p of t.planchas) v[t.id][p[0]] = 0; }
   return v;
 }
-function valido(e){ return e && e.version === 1 && Array.isArray(e.mesas); }
+function valido(e){
+  if (!(e && e.version === 1 && Array.isArray(e.mesas))) return false;
+  for (const m of e.mesas){            // compatibilidad con datos anteriores
+    if (!m.papeletas) m.papeletas = {};
+    for (const t of TARJETONES) if (m.votos && m.votos[t.id] && m.votos[t.id].M == null) m.votos[t.id].M = 0;
+  }
+  return true;
+}
 function leerLS(){
   try { const s = localStorage.getItem(CLAVE); if (s){ const e = JSON.parse(s); if (valido(e)) return e; } } catch (_){}
   return null;
@@ -294,15 +306,15 @@ function leerLS(){
 function resumen(votos, papeletas){
   return TARJETONES.map(t => {
     const v = votos[t.id] || {};
-    let total = (v.B || 0) + (v.N || 0);
+    let total = (v.B || 0) + (v.N || 0) + (v.M || 0);
     const planchas = t.planchas.map(p => { const c = v[p[0]] || 0; total += c; return { n:p[0], nombre:p[1], sup:p[2], votos:c }; });
     const u = papeletas ? papeletas[t.id] : null;
-    return { t, planchas, B:v.B || 0, N:v.N || 0, total, urna:(u === '' || u == null) ? null : Number(u) };
+    return { t, planchas, B:v.B || 0, N:v.N || 0, M:v.M || 0, total, urna:(u === '' || u == null) ? null : Number(u) };
   });
 }
 const ranking = pl => pl.slice().sort((a, b) => b.votos - a.votos || a.n - b.n);
 function cuadre(total, urna, cerrando){
-  if (urna == null) return { txt:'Sin dato de urna', cls:'neutro', d:null };
+  if (urna == null) return { txt:'', cls:'', d:null };
   const d = total - urna;
   if (d === 0) return { txt:'Cuadra ✓', cls:'ok', d };
   if (d < 0) return { txt:`Faltan ${-d}`, cls: cerrando ? 'error' : 'pend', d };
@@ -311,20 +323,24 @@ function cuadre(total, urna, cerrando){
 function consolidado(E){
   const votos = votosVacios(), papeletas = {}; let n = 0;
   for (const t of TARJETONES) papeletas[t.id] = 0;
+  const faltaUrna = {};
   for (const m of E.mesas){
     if (m.estado !== 'cerrada') continue;
     n++;
     for (const t of TARJETONES){
-      papeletas[t.id] += Number(m.papeletas[t.id]) || 0;
+      const u = m.papeletas ? m.papeletas[t.id] : null;
+      if (u == null || u === '') faltaUrna[t.id] = true; else papeletas[t.id] += Number(u);
       for (const k in votos[t.id]) votos[t.id][k] += (m.votos[t.id] && m.votos[t.id][k]) || 0;
     }
   }
+  for (const t of TARJETONES) if (faltaUrna[t.id] || !n) papeletas[t.id] = null;
   return { votos, papeletas, n };
 }
 function etiqueta(tid, op){
   const t = TMAP[tid];
   if (op === 'B') return `${t.nombre} · Voto en blanco`;
   if (op === 'N') return `${t.nombre} · Voto nulo`;
+  if (op === 'M') return `${t.nombre} · Voto no marcado`;
   const p = t.planchas.find(x => String(x[0]) === String(op));
   return `${t.nombre} · Plancha ${op}${p ? ' (' + p[1] + ')' : ''}`;
 }
@@ -377,14 +393,9 @@ const ACC = {
     if (!nombre){ aviso('Escriba el nombre o número de la mesa.', true); return; }
     if (E.mesas.some(m => m.nombre.toLowerCase() === nombre.toLowerCase())){ aviso('Ya existe una mesa con ese nombre.', true); return; }
     const papeletas = {};
-    for (const t of TARJETONES){
-      const raw = document.getElementById('fP_' + t.id).value.trim();
-      const v = Number(raw);
-      if (raw === '' || !Number.isInteger(v) || v < 0){ aviso(`Papeletas inválidas en: ${t.nombre}`, true); return; }
-      papeletas[t.id] = v;
-    }
+    for (const t of TARJETONES) papeletas[t.id] = null;
     const m = { id:Date.now(), nombre, estado:'abierta', papeletas, votos:votosVacios(), pila:[], historial:[] };
-    registrar(m, 'Mesa iniciada. Papeletas en urna: ' + TARJETONES.map(t => `${t.nombre}=${papeletas[t.id]}`).join(', '));
+    registrar(m, 'Mesa iniciada');
     E.mesas.push(m); E.activa = E.mesas.length - 1; E.tarjeton = TARJETONES[0].id; E.proyeccion = 'mesa';
     formNueva = false; revisando = false; modo = 'conteo';
     guardar(); render();
@@ -393,19 +404,28 @@ const ACC = {
   tab(el){ E.tarjeton = el.dataset.t; guardar(); render(); },
   votar(el){ cambiar(el.dataset.t, el.dataset.o, +1); },
   restar(el){ cambiar(el.dataset.t, el.dataset.o, -1); },
+  sumarN(el){
+    const m = mesaActiva(); if (!m || m.estado !== 'abierta'){ aviso('La mesa está cerrada.', true); return; }
+    const raw = prompt(`¿Cuántos votos desea AGREGAR a:\n${etiqueta(el.dataset.t, el.dataset.o)}?`);
+    if (raw == null) return;
+    const n = Number(String(raw).trim());
+    if (!Number.isInteger(n) || n < 1 || n > 100000){ aviso('Escriba un número entero mayor que 0.', true); return; }
+    cambiar(el.dataset.t, el.dataset.o, n);
+  },
   deshacer(){ deshacer(); },
   revisar(){ revisando = true; render(); },
   volverConteo(){ revisando = false; render(); },
   cerrarMesa(){
     const m = mesaActiva(); if (!m || m.estado !== 'abierta') return;
-    const dif = resumen(m.votos, m.papeletas).filter(r => r.urna == null || r.total !== r.urna);
-    let msg = `¿Cerrar "${m.nombre}"? Una vez cerrada queda bloqueada.`;
+    const dif = resumen(m.votos, m.papeletas).filter(r => r.urna != null && r.total !== r.urna);
+    let msg = `¿Cerrar "${m.nombre}"? Una vez cerrada queda bloqueada.\n\nTotales registrados:\n` +
+      resumen(m.votos, m.papeletas).map(r => `• ${r.t.nombre}: ${r.total}`).join('\n');
     if (dif.length) msg = `ATENCIÓN: hay tarjetones que NO cuadran:\n\n` +
       dif.map(r => `• ${r.t.nombre}: registrados ${r.total}, urna ${r.urna ?? '—'}`).join('\n') +
       `\n\n¿Los jurados confirman cerrar "${m.nombre}" de todas formas?`;
     if (!confirm(msg)) return;
     m.estado = 'cerrada';
-    registrar(m, dif.length ? 'Mesa CERRADA con diferencias confirmadas por los jurados' : 'Mesa CERRADA (todos los tarjetones cuadran)');
+    registrar(m, dif.length ? 'Mesa CERRADA con diferencias confirmadas por los jurados' : 'Mesa CERRADA');
     revisando = false; guardar(); render(); aviso('Mesa cerrada y guardada.');
   },
   reabrir(){
@@ -447,7 +467,8 @@ function cambiar(tid, op, delta){
   if (v[op] + delta < 0){ aviso('No se puede restar: tiene 0 votos.', true); return; }
   v[op] += delta;
   m.pila.push([tid, op, delta]);
-  if (delta < 0) registrar(m, `Restar 1 voto → ${etiqueta(tid, op)}`);
+  if (delta < 0) registrar(m, `Restar ${-delta} voto${delta < -1 ? 's' : ''} → ${etiqueta(tid, op)}`);
+  if (delta > 1) registrar(m, `Agregar ${delta} votos de una vez → ${etiqueta(tid, op)}`);
   E.tarjeton = tid;
   guardar(); render(); flash(tid, op);
 }
@@ -458,7 +479,7 @@ function deshacer(){
   if (m.votos[tid][op] - delta < 0){ aviso('No se puede deshacer.', true); return; }
   m.pila.pop();
   m.votos[tid][op] -= delta;
-  registrar(m, `Deshacer (${delta > 0 ? '+1' : '−1'}) → ${etiqueta(tid, op)}`);
+  registrar(m, `Deshacer (${delta > 0 ? '+' + delta : '−' + (-delta)}) → ${etiqueta(tid, op)}`);
   E.tarjeton = tid;
   guardar(); render(); flash(tid, op); aviso('Deshecho: ' + etiqueta(tid, op));
 }
@@ -513,10 +534,10 @@ function htmlSide(m){
     <details class="ayuda"><summary>¿Cómo se usa?</summary><ol>
       <li>Conecte el videobeam en modo <b>extendido</b> y pulse «Abrir pantalla pública».</li>
       <li>Arrastre esa ventana al videobeam y pulse <b>F11</b>.</li>
-      <li>«Nueva mesa»: escriba las papeletas que salieron de cada urna.</li>
-      <li>Elija el tarjetón y haga <b>un clic por papeleta</b>.</li>
+      <li>«Nueva mesa»: escriba el nombre y empiece.</li>
+      <li>Elija el tarjetón y haga <b>un clic por papeleta</b>, o use <b>+N</b> para sumar varios de una vez.</li>
       <li>Error inmediato: <b>Deshacer</b> (Ctrl+Z). Error anterior: botón <b>−1</b>.</li>
-      <li>«Revisar y cerrar mesa»: los jurados verifican el cuadre y cierran.</li>
+      <li>«Revisar y cerrar mesa»: los jurados verifican y cierran.</li>
       <li>Al terminar todas: «Finalizar escrutinio».</li>
     </ol></details>
     <div style="flex:1"></div>
@@ -535,18 +556,19 @@ function htmlConteo(m){
   const t = r.t;
   const ult = m.pila[m.pila.length - 1];
   const cq = cuadre(r.total, r.urna);
+  const corto = o => o === 'B' ? 'Blanco' : o === 'N' ? 'Nulo' : o === 'M' ? 'No marcado' : 'Pl. ' + o;
   const tarjeta = (op, num, nom, sup, cnt, esp) => `<button class="cand ${esp ? 'esp' : ''}" data-acc="votar" data-t="${t.id}" data-o="${op}" style="--c:${esp ? '#94a3b8' : t.color}">
       <span class="num">${num}</span><span class="nom">${esc(nom)}</span>${sup ? `<span class="sup">Sup. ${esc(sup)}</span>` : ''}
-      <span class="cnt">${cnt}</span><span class="menos" data-acc="restar" data-t="${t.id}" data-o="${op}" title="Restar un voto">−1</span></button>`;
+      <span class="cnt">${cnt}</span><span class="acc2"><span class="mas" data-acc="sumarN" data-t="${t.id}" data-o="${op}" title="Agregar una cantidad específica">+N</span><span class="menos" data-acc="restar" data-t="${t.id}" data-o="${op}" title="Restar un voto">−1</span></span></button>`;
   return `<div class="top"><h2>${esc(m.nombre)} · <span style="color:#b45309">En conteo</span></h2><span class="sp"></span>
-      <button class="btn ambar" data-acc="deshacer" ${ult ? '' : 'disabled'} title="Ctrl+Z">↶ Deshacer${ult ? ': ' + (ult[2] > 0 ? '+1 ' : '−1 ') + esc(ult[1] === 'B' ? 'Blanco' : ult[1] === 'N' ? 'Nulo' : 'Pl. ' + ult[1]) : ''}</button>
+      <button class="btn ambar" data-acc="deshacer" ${ult ? '' : 'disabled'} title="Ctrl+Z">↶ Deshacer${ult ? ': ' + (ult[2] > 0 ? '+' + ult[2] : '−' + (-ult[2])) + ' ' + esc(corto(ult[1])) : ''}</button>
       <button class="btn prim" data-acc="revisar">Revisar y cerrar mesa →</button></div>
     <div class="tabs">${res.map(x => { const c = cuadre(x.total, x.urna); return `<button class="tab ${x.t.id === t.id ? 'on' : ''}" data-acc="tab" data-t="${x.t.id}" style="--c:${x.t.color}">
-        <b>${esc(x.t.nombre)}</b><span class="tc"><span>${x.total} / ${x.urna ?? '—'}</span><span class="chip ${c.cls}">${c.txt}</span></span></button>`; }).join('')}</div>
+        <b>${esc(x.t.nombre)}</b><span class="tc"><span>${x.total} votos${x.urna != null ? ' / urna ' + x.urna : ''}</span>${c.txt ? `<span class="chip ${c.cls}">${c.txt}</span>` : ''}</span></button>`; }).join('')}</div>
     <div class="cuadrebar" style="--c:${t.color}"><b>${esc(t.nombre)}</b>
-      <span>Registradas: <span class="big">${r.total}</span></span><span>Urna: <span class="big">${r.urna ?? '—'}</span></span>
-      <span class="chip ${cq.cls}" style="font-size:14px">${cq.txt}</span></div>
-    <div class="grid">${r.planchas.map(p => tarjeta(p.n, p.n, p.nombre, p.sup, p.votos)).join('')}${tarjeta('B', 'B', 'Voto en blanco', '', r.B, true)}${tarjeta('N', 'N', 'Voto nulo', '', r.N, true)}</div>`;
+      <span>Registradas: <span class="big">${r.total}</span></span>${r.urna != null ? `<span>Urna: <span class="big">${r.urna}</span></span>` : ''}
+      ${cq.txt ? `<span class="chip ${cq.cls}" style="font-size:14px">${cq.txt}</span>` : ''}</div>
+    <div class="grid">${r.planchas.map(p => tarjeta(p.n, p.n, p.nombre, p.sup, p.votos)).join('')}${tarjeta('B', 'B', 'Voto en blanco', '', r.B, true)}${tarjeta('N', 'N', 'Voto nulo', '', r.N, true)}${tarjeta('M', 'NM', 'Voto no marcado', '', r.M, true)}</div>`;
 }
 function tablaTarjeton(r, editable, cerrando){
   const c = cuadre(r.total, r.urna, cerrando);
@@ -555,19 +577,21 @@ function tablaTarjeton(r, editable, cerrando){
     ${r.planchas.map(p => `<tr><td>${p.n}</td><td>${esc(p.nombre)}</td><td class="n">${p.votos}</td><td class="n">${pct(p.votos, r.total)}</td></tr>`).join('')}
     <tr><td>B</td><td>Voto en blanco</td><td class="n">${r.B}</td><td class="n">${pct(r.B, r.total)}</td></tr>
     <tr><td>N</td><td>Voto nulo</td><td class="n">${r.N}</td><td class="n">${pct(r.N, r.total)}</td></tr>
+    <tr><td>NM</td><td>Voto no marcado</td><td class="n">${r.M}</td><td class="n">${pct(r.M, r.total)}</td></tr>
     <tr class="sub"><td></td><td>Total registrado</td><td class="n">${r.total}</td><td></td></tr></tbody></table>
-    <div class="urna">Papeletas en urna: ${editable ? `<input type="number" min="0" step="1" value="${r.urna ?? ''}" data-urna="${r.t.id}">` : `<b>${r.urna ?? '—'}</b>`}
-      <span class="chip ${c.cls}">${c.txt}</span></div></div>`;
+    ${editable ? `<div class="urna">Papeletas en urna (opcional): <input type="number" min="0" step="1" value="${r.urna ?? ''}" data-urna="${r.t.id}" placeholder="—">${c.txt ? `<span class="chip ${c.cls}">${c.txt}</span>` : ''}</div>`
+      : (r.urna != null ? `<div class="urna">Papeletas en urna: <b>${r.urna}</b> <span class="chip ${c.cls}">${c.txt}</span></div>` : '')}</div>`;
 }
 function htmlRevision(m){
   const abierta = m.estado === 'abierta';
   const res = resumen(m.votos, m.papeletas);
-  const todos = res.every(r => r.urna != null && r.total === r.urna);
+  const conUrna = res.filter(r => r.urna != null);
+  const todos = conUrna.every(r => r.total === r.urna);
   return `<div class="top"><h2>${esc(m.nombre)} · ${abierta ? '<span style="color:#b45309">Revisión antes del cierre</span>' : '<span style="color:#16a34a">Cerrada ✓</span>'}</h2><span class="sp"></span>
       ${abierta ? `<button class="btn" data-acc="volverConteo">← Volver al conteo</button>` : ''}
       <button class="btn" data-acc="imprimirMesa">🖨️ Imprimir mesa</button>
       ${abierta ? `<button class="btn verde" data-acc="cerrarMesa">🔒 Cerrar mesa${todos ? '' : ' (hay diferencias)'}</button>` : `<button class="btn ambar" data-acc="reabrir">Reabrir mesa…</button>`}</div>
-    ${abierta ? `<div class="cuadrebar" style="--c:${todos ? '#16a34a' : '#d97706'}">${todos ? '✅ Todos los tarjetones cuadran con las papeletas de la urna.' : '⚠️ Revise los tarjetones marcados: lo registrado no coincide con las papeletas de la urna.'}</div>` : ''}
+    ${abierta && conUrna.length ? `<div class="cuadrebar" style="--c:${todos ? '#16a34a' : '#d97706'}">${todos ? '✅ Los tarjetones con dato de urna cuadran.' : '⚠️ Revise los tarjetones marcados: lo registrado no coincide con las papeletas de la urna.'}</div>` : ''}
     <div class="rev">${res.map(r => tablaTarjeton(r, abierta, true)).join('')}</div>
     <div class="hist"><h3>Historial de la mesa (correcciones y eventos)</h3>
       <ul>${m.historial.map(h => `<li><b>${esc(h.h)}</b> — ${esc(h.txt)}</li>`).join('')}</ul></div>`;
@@ -584,9 +608,8 @@ function htmlConsolidado(){
 function htmlNueva(){
   const n = E.mesas.length + 1;
   return `<div class="ovl"><div class="modal"><h3>Nueva mesa</h3>
-    <p>Antes de contar, escriba cuántas papeletas salieron de la urna de cada tarjetón (dato para el cuadre).</p>
+    <p>Escriba el nombre o número de la mesa y comience el conteo.</p>
     <div class="frow"><label style="--c:#0f172a">Nombre o número de la mesa</label><input id="fNombre" value="Mesa ${n}"></div>
-    ${TARJETONES.map(t => `<div class="frow"><label style="--c:${t.color}">${esc(t.nombre)}</label><input id="fP_${t.id}" type="number" min="0" step="1" placeholder="papeletas"></div>`).join('')}
     <div class="mact"><button class="btn" data-acc="cancelarNueva">Cancelar</button><button class="btn prim" data-acc="crearMesa">Iniciar conteo</button></div>
   </div></div>`;
 }
@@ -601,8 +624,9 @@ function imprimir(titulo, votos, papeletas, historial){
       r.planchas.map(p => `<tr><td>${p.n}</td><td>${esc(p.nombre)}</td><td>${esc(p.sup)}</td><td class="n">${p.votos}</td><td class="n">${pct(p.votos, r.total)}</td></tr>`).join('') +
       `<tr><td>B</td><td colspan="2">Voto en blanco</td><td class="n">${r.B}</td><td class="n">${pct(r.B, r.total)}</td></tr>` +
       `<tr><td>N</td><td colspan="2">Voto nulo</td><td class="n">${r.N}</td><td class="n">${pct(r.N, r.total)}</td></tr>` +
+      `<tr><td>NM</td><td colspan="2">Voto no marcado</td><td class="n">${r.M}</td><td class="n">${pct(r.M, r.total)}</td></tr>` +
       `<tr><td></td><td colspan="2"><b>Total registrado</b></td><td class="n"><b>${r.total}</b></td><td></td></tr>` +
-      `<tr><td></td><td colspan="2">Papeletas en urna</td><td class="n">${r.urna ?? '—'}</td><td>${esc(c.txt)}</td></tr></tbody></table>`;
+      (r.urna != null ? `<tr><td></td><td colspan="2">Papeletas en urna</td><td class="n">${r.urna}</td><td>${esc(c.txt)}</td></tr>` : '') + `</tbody></table>`;
   }
   if (historial && historial.length) h += `<h3>Historial</h3><table>${historial.map(x => `<tr><td>${esc(x.h)}</td><td>${esc(x.txt)}</td></tr>`).join('')}</table>`;
   h += `<div class="firmas"><div>Jurado</div><div>Jurado</div><div>Jurado</div></div>`;
@@ -637,11 +661,12 @@ function iniciarOperador(){
     if (tid){
       const m = mesaActiva(); if (!m || m.estado !== 'abierta') return;
       const raw = ev.target.value.trim(), v = Number(raw);
-      if (raw === '' || !Number.isInteger(v) || v < 0){ aviso('Número de papeletas inválido.', true); render(); return; }
-      const antes = m.papeletas[tid];
-      if (antes === v) return;
-      m.papeletas[tid] = v;
-      registrar(m, `Papeletas en urna corregidas · ${TMAP[tid].nombre}: ${antes} → ${v}`);
+      if (raw !== '' && (!Number.isInteger(v) || v < 0)){ aviso('Número de papeletas inválido.', true); render(); return; }
+      const nuevo = raw === '' ? null : v;
+      const antes = m.papeletas[tid] ?? null;
+      if (antes === nuevo) return;
+      m.papeletas[tid] = nuevo;
+      registrar(m, `Papeletas en urna · ${TMAP[tid].nombre}: ${antes ?? '—'} → ${nuevo ?? '—'}`);
       guardar(); render();
     }
   });
@@ -685,6 +710,7 @@ function iniciarPublico(){
       <div class="especiales">
         <div class="row e" data-o="B"><div class="bar"></div><div class="num">B</div><div class="nom">Voto en blanco</div><div class="val"><span class="vot">0</span><span class="pc"></span></div></div>
         <div class="row e" data-o="N"><div class="bar"></div><div class="num">N</div><div class="nom">Voto nulo</div><div class="val"><span class="vot">0</span><span class="pc"></span></div></div>
+        <div class="row e" data-o="M"><div class="bar"></div><div class="num">NM</div><div class="nom">No marcado</div><div class="val"><span class="vot">0</span><span class="pc"></span></div></div>
       </div></section>`).join('');
     for (const t of TARJETONES) caches[t.id] = new Map();
   }
@@ -750,6 +776,7 @@ function iniciarPublico(){
       filas(blk.querySelector('.rows'), ranking(r.planchas).slice(0, TOP), caches[r.t.id], r.total, animar);
       llenar(blk.querySelector('.row.e[data-o="B"]'), 'B', 'Voto en blanco', r.B, r.total);
       llenar(blk.querySelector('.row.e[data-o="N"]'), 'N', 'Voto nulo', r.N, r.total);
+      llenar(blk.querySelector('.row.e[data-o="M"]'), 'NM', 'No marcado', r.M, r.total);
     }
   }
   function recibir(nuevo){
