@@ -352,6 +352,7 @@ let E, ventanaPub = null, ultimoLatido = 0, guardadoOK = true;
 let modo = 'conteo';          // 'conteo' | 'consolidado'
 let revisando = false;        // vista de revisión de la mesa abierta
 let formNueva = false;
+let formExcel = false;
 
 function guardar(){
   E.actualizado = Date.now();
@@ -453,7 +454,13 @@ const ACC = {
     aviso('Respaldo descargado.');
   },
   importar(){ document.getElementById('fileImp').click(); },
-  excel(){ exportarExcel(); },
+  excel(){ if (!E.mesas.length){ aviso('Aún no hay mesas para exportar.', true); return; } formExcel = true; render(); },
+  cancelarExcel(){ formExcel = false; render(); },
+  descargarExcel(){
+    const r = document.querySelector('input[name=selExcel]:checked');
+    exportarExcel(r ? r.value : 'todas');
+    formExcel = false; render();
+  },
   reiniciar(){
     const r = prompt('Esto BORRA todas las mesas y votos.\nExporte un respaldo antes si lo necesita.\n\nEscriba BORRAR para confirmar:');
     if (r !== 'BORRAR') { aviso('Reinicio cancelado.'); return; }
@@ -493,7 +500,7 @@ function flash(tid, op){
 function render(){
   const m = mesaActiva();
   $app.innerHTML = `<div class="op">${htmlSide(m)}<main class="main">${htmlMain(m)}</main></div>` +
-    (formNueva ? htmlNueva() : '');
+    (formNueva ? htmlNueva() : '') + (formExcel ? htmlExcel() : '');
 }
 function conexion(){
   const on = Date.now() - ultimoLatido < 5000;
@@ -685,75 +692,109 @@ function nombresHojas(bases){
 }
 const fracc = (x, tot) => tot ? Math.round(x / tot * 10000) / 10000 : 0;
 const ESPECIALES = [['B', 'Voto en blanco'], ['N', 'Voto nulo'], ['M', 'Voto no marcado']];
-function exportarExcel(){
+/* sel = 'todas' o el índice de una mesa */
+function exportarExcel(sel){
   if (!E.mesas.length){ aviso('Aún no hay mesas para exportar.', true); return; }
   const generado = new Date().toLocaleString('es-CO');
-  const cerradas = E.mesas.filter(m => m.estado === 'cerrada');
-  const cons = consolidado(E);
-  const resMesas = E.mesas.map(m => resumen(m.votos, m.papeletas));
-  const resCons = resumen(cons.votos, cons.papeletas);
-  const CORTO = { jdn:'Junta Directiva Nacional', sub:'Subdirectiva Cartagena', asa:'Asamblea Delegados', trr:'Tribunal Regional Ética', trn:'Tribunal Nacional Ética' };
-  const nombres = nombresHojas([...TARJETONES.map(t => CORTO[t.id] || t.nombre), 'Detalle', ...E.mesas.map(m => m.nombre)]);
+  const unaMesa = sel !== 'todas';
+  const mesas = unaMesa ? [E.mesas[Number(sel)]] : E.mesas;
+  if (!mesas[0]){ aviso('Mesa no encontrada.', true); return; }
+  const res = mesas.map(m => resumen(m.votos, m.papeletas));
+  const cerradasIdx = mesas.map((m, i) => m.estado === 'cerrada' ? i : -1).filter(i => i >= 0);
   const hojas = [];
-  const encMesas = E.mesas.map(m => ({ v: m.nombre + (m.estado === 'abierta' ? ' (ABIERTA, no suma)' : ''), s:1 }));
+  const ENC = (txt) => ({ v:txt, s:1 });
 
-  // Una hoja por tarjetón: planchas × mesas
-  TARJETONES.forEach((t, ti) => {
-    const rc = resCons[ti];
-    const f = [
-      [{ v:`${t.nombre} · Escrutinio por plancha y mesa`, s:4 }],
-      [`Unión Sindical Obrera – USO · Elecciones 2026 – 2030 · Generado: ${generado}`],
-      [`Mesas: ${E.mesas.length} (${cerradas.length} cerrada${cerradas.length === 1 ? '' : 's'}). La columna «Total» suma solo las mesas cerradas.`],
-      [],
-      [{ v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, ...encMesas, { v:'Total', s:1 }, { v:'% del total', s:1 }]
-    ];
-    rc.planchas.forEach((p, pi) => f.push([p.n, p.nombre, p.sup, ...resMesas.map(r => r[ti].planchas[pi].votos), { v:p.votos, s:3 }, { v:fracc(p.votos, rc.total), s:2 }]));
-    for (const [k, lbl] of ESPECIALES) f.push([k === 'M' ? 'NM' : k, lbl, '', ...resMesas.map(r => r[ti][k]), { v:rc[k], s:3 }, { v:fracc(rc[k], rc.total), s:2 }]);
-    f.push(['', { v:'Total registrado', s:3 }, '', ...resMesas.map(r => ({ v:r[ti].total, s:3 })), { v:rc.total, s:3 }, '']);
-    if (E.mesas.some(m => m.papeletas && m.papeletas[t.id] != null))
-      f.push(['', 'Papeletas en urna', '', ...resMesas.map(r => r[ti].urna ?? ''), rc.urna ?? '', '']);
-    hojas.push({ nombre:nombres[ti], filas:f, anchos:[7, 36, 34, ...E.mesas.map(() => 14), 10, 11] });
-  });
-
-  // Hoja Detalle: una fila por mesa y plancha (para filtrar / tablas dinámicas)
-  const fd = [[{ v:'Mesa', s:1 }, { v:'Estado mesa', s:1 }, { v:'Tarjetón', s:1 }, { v:'N° plancha', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, { v:'Votos', s:1 }, { v:'% en la mesa', s:1 }]];
-  E.mesas.forEach((m, mi) => resMesas[mi].forEach(r => {
-    const est = m.estado === 'cerrada' ? 'Cerrada' : 'Abierta';
-    r.planchas.forEach(p => fd.push([m.nombre, est, r.t.nombre, p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
-    for (const [k, lbl] of ESPECIALES) fd.push([m.nombre, est, r.t.nombre, k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
-  }));
-  hojas.push({ nombre:nombres[TARJETONES.length], filas:fd, anchos:[18, 12, 40, 11, 36, 34, 8, 13] });
-
-  // Una hoja por mesa
-  E.mesas.forEach((m, mi) => {
+  if (unaMesa){
+    const m = mesas[0], r0 = res[0];
     const f = [
       [{ v:`Escrutinio · ${m.nombre}`, s:4 }],
-      [`Estado: ${m.estado === 'cerrada' ? 'CERRADA' : 'ABIERTA (resultado parcial)'}`],
-      [`Generado: ${generado}`],
-      []
+      [`Estado: ${m.estado === 'cerrada' ? 'CERRADA' : 'ABIERTA (resultado parcial)'} · Unión Sindical Obrera – USO · Elecciones 2026 – 2030 · Generado: ${generado}`],
+      [],
+      [ENC('Plancha'), ENC('N°'), ENC('Candidato'), ENC('Suplente'), ENC('Votos'), ENC('% en la plancha')]
     ];
-    resMesas[mi].forEach(r => {
-      const c = cuadre(r.total, r.urna, true);
-      f.push([{ v:r.t.nombre, s:4 }]);
-      f.push([{ v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, { v:'Votos', s:1 }, { v:'%', s:1 }]);
-      ranking(r.planchas).forEach(p => f.push([p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
-      for (const [k, lbl] of ESPECIALES) f.push([k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
-      f.push(['', { v:'Total registrado', s:3 }, '', { v:r.total, s:3 }, r.total ? { v:1, s:5 } : '']);
-      if (r.urna != null) f.push(['', 'Papeletas en urna', '', r.urna, c.txt]);
+    r0.forEach(r => {
+      r.planchas.forEach(p => f.push([r.t.nombre, p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
+      for (const [k, lbl] of ESPECIALES) f.push([r.t.nombre, k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
+      f.push([{ v:r.t.nombre, s:3 }, '', { v:'TOTAL PLANCHA', s:3 }, '', { v:r.total, s:3 }, r.total ? { v:1, s:5 } : '']);
+      if (r.urna != null) f.push([r.t.nombre, '', 'Papeletas en urna', '', r.urna, cuadre(r.total, r.urna, true).txt]);
       f.push([]);
     });
-    f.push([{ v:'Hora', s:1 }, { v:'Historial de la mesa', s:1 }]);
-    m.historial.forEach(h => f.push([h.h, h.txt]));
-    hojas.push({ nombre:nombres[TARJETONES.length + 1 + mi], filas:f, anchos:[16, 44, 34, 10, 10] });
-  });
+    const nh = nombresHojas([m.nombre, 'Historial']);
+    hojas.push({ nombre:nh[0], filas:f, anchos:[40, 6, 36, 34, 9, 15] });
+    const fh = [[ENC('Hora'), ENC(`Historial · ${m.nombre}`)], ...m.historial.map(h => [h.h, h.txt])];
+    hojas.push({ nombre:nh[1], filas:fh, anchos:[16, 110] });
+  } else {
+    const nombresM = mesas.map(m => m.nombre + (m.estado === 'abierta' ? ' (ABIERTA, no suma)' : ''));
+    const sumaCerradas = arr => cerradasIdx.reduce((a, i) => a + arr[i], 0);
+    const f = [
+      [{ v:'Votos por candidato, por plancha y mesa', s:4 }],
+      [`Unión Sindical Obrera – USO · Elecciones 2026 – 2030 · Generado: ${generado}`],
+      [`Mesas: ${mesas.length} (${cerradasIdx.length} cerrada${cerradasIdx.length === 1 ? '' : 's'}). La columna «Total» suma solo las mesas cerradas.`],
+      [],
+      [ENC('Plancha'), ENC('N°'), ENC('Candidato'), ENC('Suplente'), ...nombresM.map(ENC), ENC('Total'), ENC('% en la plancha')]
+    ];
+    TARJETONES.forEach((t, ti) => {
+      const totPl = sumaCerradas(res.map(r => r[ti].total));
+      t.planchas.forEach((p, pi) => {
+        const vs = res.map(r => r[ti].planchas[pi].votos), tot = sumaCerradas(vs);
+        f.push([t.nombre, p[0], p[1], p[2], ...vs, { v:tot, s:3 }, { v:fracc(tot, totPl), s:2 }]);
+      });
+      for (const [k, lbl] of ESPECIALES){
+        const vs = res.map(r => r[ti][k]), tot = sumaCerradas(vs);
+        f.push([t.nombre, k === 'M' ? 'NM' : k, lbl, '', ...vs, { v:tot, s:3 }, { v:fracc(tot, totPl), s:2 }]);
+      }
+      f.push([{ v:t.nombre, s:3 }, '', { v:'TOTAL PLANCHA', s:3 }, '', ...res.map(r => ({ v:r[ti].total, s:3 })), { v:totPl, s:3 }, totPl ? { v:1, s:5 } : '']);
+      f.push([]);
+    });
+    const nombres = nombresHojas(['Votos por candidato', 'Detalle', ...mesas.map(m => m.nombre)]);
+    hojas.push({ nombre:nombres[0], filas:f, anchos:[40, 6, 36, 34, ...mesas.map(() => 14), 10, 15] });
+
+    const fd = [[ENC('Mesa'), ENC('Estado mesa'), ENC('Plancha'), ENC('N°'), ENC('Candidato'), ENC('Suplente'), ENC('Votos'), ENC('% en la plancha (mesa)')]];
+    mesas.forEach((m, mi) => res[mi].forEach(r => {
+      const est = m.estado === 'cerrada' ? 'Cerrada' : 'Abierta';
+      r.planchas.forEach(p => fd.push([m.nombre, est, r.t.nombre, p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
+      for (const [k, lbl] of ESPECIALES) fd.push([m.nombre, est, r.t.nombre, k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
+    }));
+    hojas.push({ nombre:nombres[1], filas:fd, anchos:[18, 12, 40, 6, 36, 34, 8, 20] });
+
+    mesas.forEach((m, mi) => {
+      const fm = [
+        [{ v:`Escrutinio · ${m.nombre}`, s:4 }],
+        [`Estado: ${m.estado === 'cerrada' ? 'CERRADA' : 'ABIERTA (resultado parcial)'}`],
+        [],
+        [ENC('Plancha'), ENC('N°'), ENC('Candidato'), ENC('Suplente'), ENC('Votos'), ENC('% en la plancha')]
+      ];
+      res[mi].forEach(r => {
+        r.planchas.forEach(p => fm.push([r.t.nombre, p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
+        for (const [k, lbl] of ESPECIALES) fm.push([r.t.nombre, k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
+        fm.push([{ v:r.t.nombre, s:3 }, '', { v:'TOTAL PLANCHA', s:3 }, '', { v:r.total, s:3 }, r.total ? { v:1, s:5 } : '']);
+        fm.push([]);
+      });
+      fm.push([ENC('Hora'), ENC('Historial de la mesa')]);
+      m.historial.forEach(h => fm.push([h.h, h.txt]));
+      hojas.push({ nombre:nombres[2 + mi], filas:fm, anchos:[40, 6, 36, 34, 9, 15] });
+    });
+  }
 
   const blob = libroXLSX(hojas);
   const d = new Date(), z = n => String(n).padStart(2, '0');
+  const nomArch = unaMesa ? mesas[0].nombre.replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '') : 'todas-las-mesas';
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
-  a.download = `escrutinio-USO-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.xlsx`;
+  a.download = `escrutinio-USO-${nomArch}-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.xlsx`;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-  aviso('Excel descargado.');
+  aviso('Excel descargado: ' + (unaMesa ? mesas[0].nombre : 'todas las mesas'));
+}
+
+function htmlExcel(){
+  return `<div class="ovl"><div class="modal"><h3>Exportar a Excel</h3>
+    <p>Elija qué desea descargar.</p>
+    <label class="frow" style="grid-template-columns:24px 1fr;cursor:pointer"><input type="radio" name="selExcel" value="todas" checked style="width:auto">
+      <span><b>Todas las mesas</b><br><small style="color:#64748b">Votos por candidato, por plancha y mesa, con total, más una hoja por mesa.</small></span></label>
+    ${E.mesas.map((m, i) => `<label class="frow" style="grid-template-columns:24px 1fr;cursor:pointer"><input type="radio" name="selExcel" value="${i}" style="width:auto">
+      <span><b>${esc(m.nombre)}</b> <span class="est ${m.estado}" style="margin-left:6px">${m.estado === 'abierta' ? 'ABIERTA' : 'CERRADA'}</span></span></label>`).join('')}
+    <div class="mact"><button class="btn" data-acc="cancelarExcel">Cancelar</button><button class="btn prim" data-acc="descargarExcel">⬇ Descargar Excel</button></div>
+  </div></div>`;
 }
 
 /* ---------- impresión ---------- */
@@ -816,6 +857,7 @@ function iniciarOperador(){
     if (ev.target.tagName === 'INPUT') { if (ev.key === 'Enter' && formNueva) ACC.crearMesa(); return; }
     if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z'){ ev.preventDefault(); deshacer(); }
     if (ev.key === 'Escape' && formNueva) ACC.cancelarNueva();
+    if (ev.key === 'Escape' && formExcel) ACC.cancelarExcel();
   });
   window.addEventListener('message', ev => {
     if (ev.data && ev.data.tipo === 'holaUSO'){
