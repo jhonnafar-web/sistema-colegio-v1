@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marcador Electoral USO</title>
+<style>
+:root{
+  --op-bg:#f1f5f9; --op-card:#ffffff; --op-text:#0f172a; --op-muted:#64748b; --op-line:#e2e8f0;
+  --ok:#16a34a; --pend:#d97706; --err:#dc2626;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:system-ui,"Segoe UI",Roboto,Arial,sans-serif;background:var(--op-bg);color:var(--op-text)}
+button{font:inherit;cursor:pointer}
+input{font:inherit}
+
+/* ============ PANEL DEL OPERADOR ============ */
+.op{display:grid;grid-template-columns:270px 1fr;height:100vh}
+.side{background:#0f172a;color:#e2e8f0;padding:14px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.side h1{font-size:17px;margin:0;line-height:1.25}
+.side h1 small{display:block;font-size:12px;color:#94a3b8;font-weight:500;margin-top:2px}
+.side h2{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#94a3b8;margin:0 0 6px}
+.sbtn{width:100%;text-align:left;border:1px solid #334155;background:#1e293b;color:#f1f5f9;border-radius:8px;padding:9px 10px;font-size:14px}
+.sbtn:hover{background:#273449}
+.sbtn.prim{background:#2563eb;border-color:#2563eb;font-weight:700}
+.sbtn.prim:hover{background:#1d4ed8}
+.sbtn.peligro{border-color:#7f1d1d;color:#fca5a5;background:transparent}
+.sbtn:disabled{opacity:.45;cursor:not-allowed}
+.sgrp{display:flex;flex-direction:column;gap:6px}
+.conex{font-size:12px;color:#94a3b8;display:flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;background:#64748b;display:inline-block}
+.dot.on{background:#22c55e}
+.mesas{display:flex;flex-direction:column;gap:4px}
+.mesa-it{display:flex;justify-content:space-between;align-items:center;border:1px solid #334155;background:#1e293b;color:#e2e8f0;border-radius:8px;padding:7px 10px;font-size:14px;text-align:left;width:100%}
+.mesa-it.sel{outline:2px solid #60a5fa}
+.est{font-size:11px;padding:2px 7px;border-radius:99px;font-weight:700}
+.est.abierta{background:#f59e0b;color:#111}
+.est.cerrada{background:#22c55e;color:#052e16}
+.seg{display:flex;border:1px solid #334155;border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:#1e293b;color:#cbd5e1;padding:8px 4px;font-size:13px}
+.seg button.on{background:#2563eb;color:#fff;font-weight:700}
+.ayuda{font-size:12px;color:#94a3b8;line-height:1.45}
+.ayuda summary{cursor:pointer;color:#cbd5e1}
+.ayuda ol{padding-left:18px;margin:6px 0}
+
+.main{overflow:auto;padding:12px 16px 24px}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:10px}
+.top h2{margin:0;font-size:22px}
+.top .sp{flex:1}
+.btn{border:1px solid var(--op-line);background:#fff;border-radius:9px;padding:9px 14px;font-size:14px;font-weight:600}
+.btn:hover{background:#f8fafc}
+.btn.prim{background:#2563eb;color:#fff;border-color:#2563eb}
+.btn.prim:hover{background:#1d4ed8}
+.btn.verde{background:#16a34a;color:#fff;border-color:#16a34a}
+.btn.ambar{background:#fff7ed;border-color:#fdba74;color:#9a3412}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.chip{font-size:12px;font-weight:700;padding:3px 8px;border-radius:99px;white-space:nowrap}
+.chip.ok{background:#dcfce7;color:#166534}
+.chip.pend{background:#fef3c7;color:#92400e}
+.chip.error{background:#fee2e2;color:#991b1b}
+.chip.neutro{background:#e2e8f0;color:#334155}
+
+.tabs{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+.tab{border:2px solid var(--op-line);background:#fff;border-radius:10px;padding:8px 10px;text-align:left;display:flex;flex-direction:column;gap:4px;border-top:6px solid var(--c)}
+.tab.on{border-color:var(--c);box-shadow:0 0 0 2px var(--c) inset}
+.tab b{font-size:13px;line-height:1.2}
+.tab .tc{font-size:12px;color:var(--op-muted);display:flex;justify-content:space-between;gap:6px;align-items:center;flex-wrap:wrap}
+
+.cuadrebar{display:flex;flex-wrap:wrap;gap:14px;align-items:center;background:#fff;border:1px solid var(--op-line);border-left:6px solid var(--c);border-radius:10px;padding:6px 14px;margin-bottom:10px;font-size:15px}
+.cuadrebar .big{font-size:22px;font-weight:800}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:7px}
+.cand{position:relative;border:1px solid var(--op-line);background:#fff;border-radius:10px;padding:6px 8px 6px 54px;min-height:62px;text-align:left;display:flex;flex-direction:column;justify-content:center;gap:2px;transition:transform .05s}
+.cand:hover{border-color:var(--c);background:#f8fafc}
+.cand:active{transform:scale(.98)}
+.cand .num{position:absolute;left:6px;top:6px;bottom:6px;width:40px;border-radius:7px;background:var(--c);color:#0b1220;font-weight:800;font-size:17px;display:flex;align-items:center;justify-content:center}
+.cand .nom{font-weight:700;font-size:13.5px;line-height:1.15;padding-right:30px}
+.cand .sup{font-size:10.5px;color:var(--op-muted);line-height:1.15;padding-right:30px}
+.cand .cnt{position:absolute;right:8px;top:4px;font-size:21px;font-weight:800;font-variant-numeric:tabular-nums}
+.cand .menos{position:absolute;right:6px;bottom:6px;font-size:11px;font-weight:700;color:#991b1b;border:1px solid #fecaca;background:#fff5f5;border-radius:6px;padding:1px 6px}
+.cand .menos:hover{background:#fee2e2}
+.cand.esp{--c:#94a3b8;background:#f8fafc}
+.cand.esp .num{font-size:15px}
+.cand.flash{animation:flash .45s}
+@keyframes flash{from{background:#dbeafe}to{background:#fff}}
+.esp-titulo{margin:14px 0 6px;font-size:13px;font-weight:700;color:var(--op-muted);text-transform:uppercase;letter-spacing:.06em}
+
+.rev{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}
+.rcard{background:#fff;border:1px solid var(--op-line);border-top:6px solid var(--c);border-radius:10px;padding:10px 12px}
+.rcard h3{margin:0 0 8px;font-size:15px}
+table.t{width:100%;border-collapse:collapse;font-size:13px}
+table.t td,table.t th{padding:3px 4px;border-bottom:1px solid #f1f5f9;text-align:left}
+table.t td.n,table.t th.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+table.t tr.sub td{font-weight:700;border-top:1px solid #cbd5e1}
+.urna{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:13px;flex-wrap:wrap}
+.urna input{width:90px;padding:5px 7px;border:1px solid #cbd5e1;border-radius:6px}
+.hist{background:#fff;border:1px solid var(--op-line);border-radius:10px;padding:10px 14px;margin-top:12px}
+.hist h3{margin:0 0 6px;font-size:15px}
+.hist ul{margin:0;padding-left:18px;font-size:13px;max-height:220px;overflow:auto}
+.vacio{background:#fff;border:1px dashed #cbd5e1;border-radius:12px;padding:40px;text-align:center;color:var(--op-muted);font-size:16px;line-height:1.6}
+.aviso{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.aviso.err{background:#b91c1c}
+
+.ovl{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;z-index:40;padding:16px}
+.modal{background:#fff;border-radius:14px;padding:18px 20px;width:min(560px,100%);max-height:92vh;overflow:auto}
+.modal h3{margin:0 0 4px;font-size:19px}
+.modal p{margin:0 0 12px;color:var(--op-muted);font-size:14px}
+.frow{display:grid;grid-template-columns:1fr 120px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:14px}
+.frow input{padding:7px 9px;border:1px solid #cbd5e1;border-radius:7px;width:100%}
+.frow label{border-left:5px solid var(--c);padding-left:8px}
+.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* ============ PANTALLA PÚBLICA ============ */
+.pub{position:fixed;inset:0;background:#0b1220;color:#f8fafc;display:flex;flex-direction:column;padding:1.4vh 1vw 1vh;gap:1.2vh;overflow:hidden}
+.pub-h{display:flex;align-items:center;gap:1.6vw;height:7vh;flex:0 0 auto}
+.pub-t{font-size:2.3vh;font-weight:700;letter-spacing:.06em;color:#94a3b8;line-height:1.15}
+.pub-m{font-size:5.2vh;font-weight:800;letter-spacing:.02em}
+.pub-s{font-size:2.3vh;font-weight:800;padding:.6vh 1.2vw;border-radius:99px;background:#1e293b;letter-spacing:.06em}
+.pub-s.vivo{background:#b45309;color:#fff;animation:pulso 1.6s infinite}
+.pub-s.cerr{background:#15803d;color:#fff}
+.pub-s.cons{background:#1d4ed8;color:#fff}
+@keyframes pulso{50%{opacity:.65}}
+.pub-g{flex:1;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.8vw;min-height:0}
+.blk{background:#111a2e;border-radius:1.2vh;border:.3vh solid #1e293b;display:flex;flex-direction:column;padding:1vh .6vw;min-width:0;min-height:0;transition:box-shadow .4s,border-color .4s}
+.blk.activo{border-color:var(--c);box-shadow:0 0 2.6vh var(--cb)}
+.blk-h{border-bottom:.5vh solid var(--c);padding-bottom:.8vh;margin-bottom:.9vh;min-height:10.5vh;display:flex;flex-direction:column;justify-content:space-between}
+.blk-n{font-size:2.05vh;font-weight:800;line-height:1.12;text-transform:uppercase}
+.blk-meta{font-size:1.8vh;color:#cbd5e1;display:flex;justify-content:space-between;align-items:center;gap:.4vw;flex-wrap:wrap}
+.blk-meta b{color:#fff;font-size:2.3vh}
+.tag{display:none;font-size:1.45vh;font-weight:800;background:var(--c);color:#0b1220;border-radius:99px;padding:.2vh .6vw;letter-spacing:.06em}
+.blk.activo .tag{display:inline-block}
+.rows{flex:1;display:flex;flex-direction:column;gap:.55vh;min-height:0}
+.row{position:relative;display:grid;grid-template-columns:4.4vh minmax(0,1fr) auto;align-items:center;gap:.5vw;height:5.35vh;flex:0 0 auto;padding:0 .5vw 0 .35vw;border-radius:.8vh;background:#172036;overflow:hidden}
+.row .bar{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--cb);transition:width .6s ease}
+.row .num{position:relative;font-weight:800;font-size:2.2vh;background:var(--c);color:#0b1220;border-radius:.6vh;text-align:center;padding:.5vh 0}
+.row .nom{position:relative;font-size:1.72vh;font-weight:650;line-height:1.13;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.row .val{position:relative;text-align:right;line-height:1;display:flex;flex-direction:column;align-items:flex-end;gap:.3vh}
+.row .vot{font-size:2.9vh;font-weight:800;font-variant-numeric:tabular-nums}
+.row .pc{font-size:1.45vh;color:#cbd5e1;font-variant-numeric:tabular-nums}
+.row.sube{animation:sube .9s ease}
+@keyframes sube{0%{background:#fde68a;color:#0b1220}100%{background:#172036}}
+.row.nueva{animation:entra .5s ease}
+@keyframes entra{from{opacity:0}to{opacity:1}}
+.especiales{display:flex;flex-direction:column;gap:.55vh;margin-top:.8vh;padding-top:.8vh;border-top:.2vh dashed #334155;flex:0 0 auto}
+.row.e{--c:#94a3b8;--cb:rgba(148,163,184,.22);height:4.6vh}
+.row.e .num{font-size:1.8vh}
+.pub-vacio{flex:1;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:2vh;text-align:center}
+.pub-vacio .a{font-size:6vh;font-weight:800}
+.pub-vacio .b{font-size:3vh;color:#94a3b8}
+.fsbtn{position:fixed;right:1vw;top:1vh;z-index:5;border:1px solid #334155;background:#1e293b;color:#e2e8f0;border-radius:8px;padding:8px 12px;font-size:14px;transition:opacity .4s}
+.fsbtn.oculto{opacity:0;pointer-events:none}
+
+#printArea{display:none}
+@media print{
+  body{background:#fff}
+  #app,.aviso,.ovl{display:none!important}
+  #printArea{display:block;color:#000;font-size:11px}
+  #printArea h1{font-size:16px;margin:0}
+  #printArea h2{font-size:14px;margin:2px 0 4px}
+  #printArea h3{font-size:12px;margin:10px 0 3px}
+  #printArea table{width:100%;border-collapse:collapse;page-break-inside:avoid}
+  #printArea td,#printArea th{border:1px solid #999;padding:2px 4px;text-align:left}
+  #printArea td.n,#printArea th.n{text-align:right}
+  #printArea .firmas{display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:40px}
+  #printArea .firmas div{border-top:1px solid #000;padding-top:4px;text-align:center}
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="printArea"></div>
+<input type="file" id="fileImp" accept=".json,application/json" hidden>
+<script>
+'use strict';
+
+/* ======================= DATOS DE LOS TARJETONES =======================
+   Transcritos tal como aparecen impresos en los tarjetones (aprobados).
+   [número de plancha, principal, suplente]                                  */
+const TARJETONES = [
+  { id:'jdn', nombre:'Junta Directiva Nacional', color:'#38bdf8', planchas:[
+    [1,'Juan Carlos Mora Sánchez','Linda Yiseth Quintana Ramírez'],
+    [2,'Leonardo Muñoz Vélez','Saynel Becerra Lobo'],
+    [3,'Edwin Dario Mosquera','Luis Ignacio Boada Ordóñez'],
+    [4,'Robinson Díaz Camargo','Norberto Osorio Santana'],
+    [5,'Libardo Alonso Hernández','Luis Carlos López J.'],
+    [6,'Enrique Rodríguez Ortega','Howards Ramírez Villegas'],
+    [7,'Wilmer Hernández','Alexander Escobar Leal'],
+    [8,'David Mauricio Gómez Ferreira','William Ariza'],
+    [9,'José Marín Moreno','Rudecindo Charry Gómez'],
+    [10,'Henry Jara Jara','Carlos H. Quintero Gómez'],
+    [11,'Osmin Dalariel Lozada Rodríguez','Germán Ivan Sánchez Carvalho'],
+    [12,'Martin F. Ravelo Ravelo','Juan Carlos Rosales Marino'],
+    [13,'Junior Gamarra','Eliodoro Arenas González'],
+    [14,'José Edinson Castaño Bolívar','Humberto Gómez Delgado'],
+    [15,'Jaime Herrera Ramírez','Fernando Arroyo Torres'],
+    [16,'Abel Antonio Giraldo Reyes','Angel Yesid Prieto Cortes'],
+    [17,'Daniel Andrés Sossa Telléz','José Alexander Bejarano Ariza'],
+    [18,'Gregorio Alfonso Mejía Mancera','Diana Patricia Bastilla Amado'],
+    [19,'Juan Pablo Quijano Ardila','Harry De La Rosa Hernández'],
+    [20,'Alexander Paez Fonce','Rodolfo Sanabria Ruiz'],
+    [21,'Alberto Santana Serrano','Jhonaldrin Alberto Colmenares'],
+    [22,'Germán Luis Alvarino Soraca','José Manuel Ospina Martínez'],
+    [23,'Moisés Barón Cárdenas','Juan Carlos Aguilar Duran'],
+    [24,'Mike Hendry Duarte Bruno','Jhorman Alejandro Celis'],
+    [25,'José Franquis Ibarguen Ibarguen','Luis Eduardo Díaz Sarmiento'],
+    [26,'Martha Lucia Orozco Montañez','Mariano Cabanzo Meneses'],
+    [27,'Jhoan Alejandro Gallo','Willian Arley Gómez Veintimillo'],
+    [28,'Ariel Corzo Díaz','Pablo Pérez Solano'],
+    [29,'Carlos Hernando Segovia Montes','Diego Mariño Mariño'],
+    [30,'Carlos Guillermo Gayón Valle','Fabian Adolfo Garcia Rivera'],
+    [31,'Manuel Jesús Coronado Enríquez','José Socimo Erazo'],
+    [32,'Elkin Zamir González Meneses','Ismael Ernesto Pérez Meneses'],
+    [33,'Alexis Soto Gómez','Jaime Leal Colón Hernández'] ]},
+  { id:'sub', nombre:'Junta Subdirectiva Cartagena', color:'#4ade80', planchas:[
+    [101,'Daimer Alejandro Bula','Juan Daniel Diaz Cantillo'],
+    [102,'Howard Ramirez Villegas','Gilberto Jimenez Perez'],
+    [103,'Lisandro Caicedo Paut','Kevin Gomez B.'],
+    [104,'Luis Angel Gomez Maiguel','Dalmiro Guerrero Cortez'],
+    [105,'Oscar Alfonso Herrera','Pedro Julian Belvas'],
+    [106,'Jose Carlos Cantillo España','Julio Cesar Rodriguez'],
+    [107,'Auly Jesus Martinez Pacheco','Deyvis Alberto Muñoz Santamaria'],
+    [108,'Luis Alexander Escobar Leal','Raimundo Jose Rendon'],
+    [109,'Miguel Pacheco Correa','Savier Del Carmen Castro'],
+    [110,'Zaneliz Alberto Rebolledo Osorio','Rusbell De La Rosa Morales'],
+    [111,'Julio Cesar Mantilla Chinchilla','Luis Watts'],
+    [112,'Harry De La Rosa Hernandez','Omar Mejia Salgado'],
+    [113,'Ceynell Jhoseph Cervantes Melendez','Jorge Mario Cueto Corrales'],
+    [114,'Luis Eduardo Diaz Sarmiento','Mariano Jose Puerta Caballero'],
+    [115,'Adolfo Rozo Quintero','Efrain Collazos'],
+    [116,'Rosa Elena Buelvas Leguia','Erika Cardales Zuñiga'],
+    [117,'Yeison Osorio Ferradanez','Libardo Viloria Cantillo'],
+    [118,'Edgar Armando Vasquez Arrieta','Jeyfre Manuel Hoyos Marimon'],
+    [119,'Juan Carlos De La Rosa Florez','Luis Alfonso Paternina Gerrero'],
+    [120,'Hector Fabio Baez','Oswaldo Campillo Torres'],
+    [121,'Yojary Barros Nieto','Luis De Arco'],
+    [122,'Yan Carlos Escamilla Barraza','Gerald Grey C.'] ]},
+  { id:'asa', nombre:'Asamblea Nacional de Delegados – Cartagena', color:'#fbbf24', planchas:[
+    [201,'Reimundo Jose Rendon De La Rosa','Jonathan Stephen Garay Porras'],
+    [202,'Jorge Armando Canchila Alvarez','Salvador Tejada'],
+    [203,'Never Nicolas Petro Fuentes','Julio Rodriguez Cuesta'],
+    [204,'Oswaldo Campillo Torres','Luis Franceschi Alvarez'],
+    [205,'Wilmer Mercado Cuadro','Harry De La Rosa Hernandez'],
+    [206,'Luis Gabriel Duncan Watts','Jose Luis Rodriguez'],
+    [207,'Orlando More Fernandez','Danilo Gomez'],
+    [208,'Ricardo Correa Barrios','Gregorio Vega'],
+    [209,'Gerald Grey Castell','Juan Hernandez'],
+    [210,'Vernon Gustavo Barrios Campo','Ronal Javier Moncada'],
+    [211,'Teodulo R. Bolaño','Carlos Fanco'],
+    [212,'Edgardo Perez Jimenez','Omar Tribiño Leon'],
+    [213,'Jeyfre Manuel Hoyos Marimon','Juan Camilo Medina Aneto'],
+    [214,'Deymer Torres Padilla','Pablo Llanos Franco'],
+    [215,'Manuel Soto Miranda','Victor Payares'],
+    [216,'Sandra Johanna Huertas Gomez','Luis Martinez Villa'],
+    [217,'Luis Alberto De Arco','Isidro Lascalle Romerin'],
+    [218,'Libardo Viloria Cantillo','Edgardo Peñaloza'] ]},
+  { id:'trr', nombre:'Tribunal Regional de Ética – Cartagena', color:'#f472b6', planchas:[
+    [301,'Jair Alfonso Castellar Rodriguez','Leonardo Suarez Alvarez'],
+    [302,'Cecilio Hernandez H.','Madelen Brito'],
+    [303,'Manuel Rafael Gonzalez Zapata','Jorge Alberto B.'] ]},
+  { id:'trn', nombre:'Tribunal Nacional de Ética', color:'#a78bfa', planchas:[
+    [401,'Oscar Andrés Mejía Sánchez','Oscar Willian Beleño Saavedra'],
+    [402,'Juan Bernabé López Caro','Alexander Gelves Cárdenas'],
+    [403,'Virchey Esneider Sánchez Díaz','Javier Mauricio Suárez'],
+    [404,'Jorge Abraham Fontalvo Lucas','Jorge H. Caballero'],
+    [405,'Melquisedec Sánchez Hernández','Elías Avila A.'] ]}
+];
+const TOP = 10;
+const CLAVE = 'marcadorElectoralUSO_v1';
+const ES_PUBLICO = location.hash === '#publico';
+const TMAP = Object.fromEntries(TARJETONES.map(t => [t.id, t]));
+
+/* ======================= UTILIDADES ======================= */
+const $app = document.getElementById('app');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hora = () => new Date().toLocaleTimeString('es-CO', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+const pct = (x, tot) => tot ? (x * 100 / tot).toFixed(1).replace('.', ',') + ' %' : '0,0 %';
+const alfa = (hex, a) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
+
+function estadoInicial(){
+  return { version:1, mesas:[], activa:null, tarjeton:TARJETONES[0].id, proyeccion:'mesa', actualizado:0 };
+}
+function votosVacios(){
+  const v = {};
+  for (const t of TARJETONES){ v[t.id] = { B:0, N:0 }; for (const p of t.planchas) v[t.id][p[0]] = 0; }
+  return v;
+}
+function valido(e){ return e && e.version === 1 && Array.isArray(e.mesas); }
+function leerLS(){
+  try { const s = localStorage.getItem(CLAVE); if (s){ const e = JSON.parse(s); if (valido(e)) return e; } } catch (_){}
+  return null;
+}
+
+/* Cálculos */
+function resumen(votos, papeletas){
+  return TARJETONES.map(t => {
+    const v = votos[t.id] || {};
+    let total = (v.B || 0) + (v.N || 0);
+    const planchas = t.planchas.map(p => { const c = v[p[0]] || 0; total += c; return { n:p[0], nombre:p[1], sup:p[2], votos:c }; });
+    const u = papeletas ? papeletas[t.id] : null;
+    return { t, planchas, B:v.B || 0, N:v.N || 0, total, urna:(u === '' || u == null) ? null : Number(u) };
+  });
+}
+const ranking = pl => pl.slice().sort((a, b) => b.votos - a.votos || a.n - b.n);
+function cuadre(total, urna, cerrando){
+  if (urna == null) return { txt:'Sin dato de urna', cls:'neutro', d:null };
+  const d = total - urna;
+  if (d === 0) return { txt:'Cuadra ✓', cls:'ok', d };
+  if (d < 0) return { txt:`Faltan ${-d}`, cls: cerrando ? 'error' : 'pend', d };
+  return { txt:`Sobran ${d}`, cls:'error', d };
+}
+function consolidado(E){
+  const votos = votosVacios(), papeletas = {}; let n = 0;
+  for (const t of TARJETONES) papeletas[t.id] = 0;
+  for (const m of E.mesas){
+    if (m.estado !== 'cerrada') continue;
+    n++;
+    for (const t of TARJETONES){
+      papeletas[t.id] += Number(m.papeletas[t.id]) || 0;
+      for (const k in votos[t.id]) votos[t.id][k] += (m.votos[t.id] && m.votos[t.id][k]) || 0;
+    }
+  }
+  return { votos, papeletas, n };
+}
+function etiqueta(tid, op){
+  const t = TMAP[tid];
+  if (op === 'B') return `${t.nombre} · Voto en blanco`;
+  if (op === 'N') return `${t.nombre} · Voto nulo`;
+  const p = t.planchas.find(x => String(x[0]) === String(op));
+  return `${t.nombre} · Plancha ${op}${p ? ' (' + p[1] + ')' : ''}`;
+}
+
+/* ===================================================================
+   PANEL DEL OPERADOR
+   =================================================================== */
+let E, ventanaPub = null, ultimoLatido = 0, guardadoOK = true;
+let modo = 'conteo';          // 'conteo' | 'consolidado'
+let revisando = false;        // vista de revisión de la mesa abierta
+let formNueva = false;
+
+function guardar(){
+  E.actualizado = Date.now();
+  try { localStorage.setItem(CLAVE, JSON.stringify(E)); guardadoOK = true; }
+  catch (_){ guardadoOK = false; aviso('¡ATENCIÓN! No se pudo guardar en el navegador. Exporte un respaldo.', true); }
+  difundir();
+}
+function difundir(){
+  if (ventanaPub && !ventanaPub.closed){ try { ventanaPub.postMessage({ tipo:'estadoUSO', estado:E }, '*'); } catch (_){} }
+}
+let tAviso;
+function aviso(txt, err){
+  let el = document.querySelector('.aviso');
+  if (!el){ el = document.createElement('div'); document.body.appendChild(el); }
+  el.className = 'aviso' + (err ? ' err' : ''); el.textContent = txt;
+  clearTimeout(tAviso); tAviso = setTimeout(() => el.remove(), err ? 6000 : 2200);
+}
+const mesaActiva = () => (E.activa != null && E.mesas[E.activa]) ? E.mesas[E.activa] : null;
+const mesaAbierta = () => E.mesas.find(m => m.estado === 'abierta');
+function registrar(m, txt){ m.historial.push({ h:hora(), txt }); }
+
+/* ---------- acciones ---------- */
+const ACC = {
+  abrirPublica(){
+    const url = location.href.split('#')[0] + '#publico';
+    const w = window.open(url, 'pantallaPublicaUSO', 'popup,width=1280,height=720');
+    if (!w){ aviso('El navegador bloqueó la ventana. Permita ventanas emergentes para este archivo.', true); return; }
+    ventanaPub = w; setTimeout(difundir, 400); setTimeout(difundir, 1200);
+  },
+  proyectar(el){ E.proyeccion = el.dataset.v; guardar(); render(); },
+  nuevaMesa(){
+    if (mesaAbierta()){ aviso('Cierre primero la mesa abierta.', true); return; }
+    formNueva = true; render();
+    const i = document.getElementById('fNombre'); if (i){ i.focus(); i.select(); }
+  },
+  cancelarNueva(){ formNueva = false; render(); },
+  crearMesa(){
+    const nombre = document.getElementById('fNombre').value.trim();
+    if (!nombre){ aviso('Escriba el nombre o número de la mesa.', true); return; }
+    if (E.mesas.some(m => m.nombre.toLowerCase() === nombre.toLowerCase())){ aviso('Ya existe una mesa con ese nombre.', true); return; }
+    const papeletas = {};
+    for (const t of TARJETONES){
+      const raw = document.getElementById('fP_' + t.id).value.trim();
+      const v = Number(raw);
+      if (raw === '' || !Number.isInteger(v) || v < 0){ aviso(`Papeletas inválidas en: ${t.nombre}`, true); return; }
+      papeletas[t.id] = v;
+    }
+    const m = { id:Date.now(), nombre, estado:'abierta', papeletas, votos:votosVacios(), pila:[], historial:[] };
+    registrar(m, 'Mesa iniciada. Papeletas en urna: ' + TARJETONES.map(t => `${t.nombre}=${papeletas[t.id]}`).join(', '));
+    E.mesas.push(m); E.activa = E.mesas.length - 1; E.tarjeton = TARJETONES[0].id; E.proyeccion = 'mesa';
+    formNueva = false; revisando = false; modo = 'conteo';
+    guardar(); render();
+  },
+  selMesa(el){ E.activa = Number(el.dataset.i); E.proyeccion = 'mesa'; modo = 'conteo'; revisando = false; guardar(); render(); },
+  tab(el){ E.tarjeton = el.dataset.t; guardar(); render(); },
+  votar(el){ cambiar(el.dataset.t, el.dataset.o, +1); },
+  restar(el){ cambiar(el.dataset.t, el.dataset.o, -1); },
+  deshacer(){ deshacer(); },
+  revisar(){ revisando = true; render(); },
+  volverConteo(){ revisando = false; render(); },
+  cerrarMesa(){
+    const m = mesaActiva(); if (!m || m.estado !== 'abierta') return;
+    const dif = resumen(m.votos, m.papeletas).filter(r => r.urna == null || r.total !== r.urna);
+    let msg = `¿Cerrar "${m.nombre}"? Una vez cerrada queda bloqueada.`;
+    if (dif.length) msg = `ATENCIÓN: hay tarjetones que NO cuadran:\n\n` +
+      dif.map(r => `• ${r.t.nombre}: registrados ${r.total}, urna ${r.urna ?? '—'}`).join('\n') +
+      `\n\n¿Los jurados confirman cerrar "${m.nombre}" de todas formas?`;
+    if (!confirm(msg)) return;
+    m.estado = 'cerrada';
+    registrar(m, dif.length ? 'Mesa CERRADA con diferencias confirmadas por los jurados' : 'Mesa CERRADA (todos los tarjetones cuadran)');
+    revisando = false; guardar(); render(); aviso('Mesa cerrada y guardada.');
+  },
+  reabrir(){
+    const m = mesaActiva(); if (!m || m.estado !== 'cerrada') return;
+    const otra = mesaAbierta(); if (otra){ aviso(`Primero cierre "${otra.nombre}".`, true); return; }
+    if (!confirm(`¿Reabrir "${m.nombre}"? Solo con autorización de los jurados. Quedará registrado en el historial.`)) return;
+    m.estado = 'abierta'; registrar(m, 'Mesa REABIERTA con autorización'); revisando = true; E.proyeccion = 'mesa';
+    guardar(); render();
+  },
+  verConsolidado(){ modo = 'consolidado'; render(); },
+  finalizar(){
+    if (mesaAbierta()){ aviso('Hay una mesa abierta. Ciérrela antes de finalizar.', true); return; }
+    if (!E.mesas.some(m => m.estado === 'cerrada')){ aviso('No hay mesas cerradas.', true); return; }
+    E.proyeccion = 'consolidado'; modo = 'consolidado'; guardar(); render(); aviso('Proyectando consolidado general.');
+  },
+  imprimirMesa(){ const m = mesaActiva(); if (m) imprimir(`Resultados de ${m.nombre} (${m.estado === 'cerrada' ? 'cerrada' : 'ABIERTA – parcial'})`, m.votos, m.papeletas, m.historial); },
+  imprimirConsolidado(){ const c = consolidado(E); imprimir(`Consolidado general – ${c.n} mesa(s) cerrada(s): ${E.mesas.filter(m => m.estado === 'cerrada').map(m => m.nombre).join(', ') || '—'}`, c.votos, c.papeletas, null); },
+  exportar(){
+    const blob = new Blob([JSON.stringify(E, null, 1)], { type:'application/json' });
+    const d = new Date(), z = n => String(n).padStart(2, '0');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `respaldo-escrutinio-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    aviso('Respaldo descargado.');
+  },
+  importar(){ document.getElementById('fileImp').click(); },
+  reiniciar(){
+    const r = prompt('Esto BORRA todas las mesas y votos.\nExporte un respaldo antes si lo necesita.\n\nEscriba BORRAR para confirmar:');
+    if (r !== 'BORRAR') { aviso('Reinicio cancelado.'); return; }
+    E = estadoInicial(); modo = 'conteo'; revisando = false; guardar(); render(); aviso('Todo reiniciado.');
+  }
+};
+
+function cambiar(tid, op, delta){
+  const m = mesaActiva();
+  if (!m || m.estado !== 'abierta'){ aviso('La mesa está cerrada.', true); return; }
+  const v = m.votos[tid];
+  if (v[op] + delta < 0){ aviso('No se puede restar: tiene 0 votos.', true); return; }
+  v[op] += delta;
+  m.pila.push([tid, op, delta]);
+  if (delta < 0) registrar(m, `Restar 1 voto → ${etiqueta(tid, op)}`);
+  E.tarjeton = tid;
+  guardar(); render(); flash(tid, op);
+}
+function deshacer(){
+  const m = mesaActiva();
+  if (!m || m.estado !== 'abierta' || !m.pila.length){ aviso('No hay nada que deshacer.'); return; }
+  const [tid, op, delta] = m.pila[m.pila.length - 1];
+  if (m.votos[tid][op] - delta < 0){ aviso('No se puede deshacer.', true); return; }
+  m.pila.pop();
+  m.votos[tid][op] -= delta;
+  registrar(m, `Deshacer (${delta > 0 ? '+1' : '−1'}) → ${etiqueta(tid, op)}`);
+  E.tarjeton = tid;
+  guardar(); render(); flash(tid, op); aviso('Deshecho: ' + etiqueta(tid, op));
+}
+function flash(tid, op){
+  const el = document.querySelector(`.cand[data-t="${tid}"][data-o="${op}"]`);
+  if (el){ el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
+}
+
+/* ---------- render del operador ---------- */
+function render(){
+  const m = mesaActiva();
+  $app.innerHTML = `<div class="op">${htmlSide(m)}<main class="main">${htmlMain(m)}</main></div>` +
+    (formNueva ? htmlNueva() : '');
+}
+function conexion(){
+  const on = Date.now() - ultimoLatido < 5000;
+  const d = document.querySelector('.side .dot'); if (!d) return;
+  d.classList.toggle('on', on);
+  d.parentNode.lastChild.textContent = on ? 'Pantalla pública conectada' : 'Pantalla pública no conectada';
+}
+function htmlSide(m){
+  const conectada = Date.now() - ultimoLatido < 5000;
+  const abierta = mesaAbierta();
+  const cerradas = E.mesas.filter(x => x.estado === 'cerrada').length;
+  return `<aside class="side">
+    <h1>Marcador Electoral USO<small>Periodo 2026 – 2030 · Panel del operador</small></h1>
+    <div class="sgrp">
+      <button class="sbtn prim" data-acc="abrirPublica">🖥️ Abrir pantalla pública</button>
+      <div class="conex"><span class="dot ${conectada ? 'on' : ''}"></span>${conectada ? 'Pantalla pública conectada' : 'Pantalla pública no conectada'}</div>
+    </div>
+    <div class="sgrp"><h2>Se proyecta</h2>
+      <div class="seg">
+        <button class="${E.proyeccion === 'mesa' ? 'on' : ''}" data-acc="proyectar" data-v="mesa">${m ? esc(m.nombre) : 'Mesa'}</button>
+        <button class="${E.proyeccion === 'consolidado' ? 'on' : ''}" data-acc="proyectar" data-v="consolidado">Consolidado</button>
+      </div>
+    </div>
+    <div class="sgrp"><h2>Mesas</h2>
+      <div class="mesas">${E.mesas.map((x, i) => `<button class="mesa-it ${i === E.activa && modo === 'conteo' ? 'sel' : ''}" data-acc="selMesa" data-i="${i}">
+          <span>${esc(x.nombre)}</span><span class="est ${x.estado}">${x.estado === 'abierta' ? 'ABIERTA' : 'CERRADA'}</span></button>`).join('') || '<div class="ayuda">Aún no hay mesas.</div>'}</div>
+      <button class="sbtn" data-acc="nuevaMesa" ${abierta ? 'disabled title="Cierre la mesa abierta primero"' : ''}>＋ Nueva mesa</button>
+    </div>
+    <div class="sgrp"><h2>Resultado general</h2>
+      <button class="sbtn" data-acc="verConsolidado">📊 Ver consolidado (${cerradas} cerrada${cerradas === 1 ? '' : 's'})</button>
+      <button class="sbtn" data-acc="finalizar" ${abierta || !cerradas ? 'disabled' : ''}>🏁 Finalizar escrutinio y proyectar consolidado</button>
+      <button class="sbtn" data-acc="imprimirConsolidado" ${cerradas ? '' : 'disabled'}>🖨️ Imprimir consolidado</button>
+    </div>
+    <div class="sgrp"><h2>Respaldo</h2>
+      <button class="sbtn" data-acc="exportar">💾 Exportar respaldo (USB)</button>
+      <button class="sbtn" data-acc="importar">📂 Importar respaldo</button>
+      <div class="conex">${guardadoOK ? '✔ Guardado automático activo' : '⚠ Falló el guardado automático'}</div>
+    </div>
+    <details class="ayuda"><summary>¿Cómo se usa?</summary><ol>
+      <li>Conecte el videobeam en modo <b>extendido</b> y pulse «Abrir pantalla pública».</li>
+      <li>Arrastre esa ventana al videobeam y pulse <b>F11</b>.</li>
+      <li>«Nueva mesa»: escriba las papeletas que salieron de cada urna.</li>
+      <li>Elija el tarjetón y haga <b>un clic por papeleta</b>.</li>
+      <li>Error inmediato: <b>Deshacer</b> (Ctrl+Z). Error anterior: botón <b>−1</b>.</li>
+      <li>«Revisar y cerrar mesa»: los jurados verifican el cuadre y cierran.</li>
+      <li>Al terminar todas: «Finalizar escrutinio».</li>
+    </ol></details>
+    <div style="flex:1"></div>
+    <button class="sbtn peligro" data-acc="reiniciar">Reiniciar todo…</button>
+  </aside>`;
+}
+function htmlMain(m){
+  if (modo === 'consolidado') return htmlConsolidado();
+  if (!m) return `<div class="vacio"><b>Bienvenido.</b><br>1. Pulse «Abrir pantalla pública» y llévela al videobeam.<br>2. Pulse «＋ Nueva mesa» para comenzar el conteo.</div>`;
+  if (m.estado === 'abierta' && !revisando) return htmlConteo(m);
+  return htmlRevision(m);
+}
+function htmlConteo(m){
+  const res = resumen(m.votos, m.papeletas);
+  const r = res.find(x => x.t.id === E.tarjeton) || res[0];
+  const t = r.t;
+  const ult = m.pila[m.pila.length - 1];
+  const cq = cuadre(r.total, r.urna);
+  const tarjeta = (op, num, nom, sup, cnt, esp) => `<button class="cand ${esp ? 'esp' : ''}" data-acc="votar" data-t="${t.id}" data-o="${op}" style="--c:${esp ? '#94a3b8' : t.color}">
+      <span class="num">${num}</span><span class="nom">${esc(nom)}</span>${sup ? `<span class="sup">Sup. ${esc(sup)}</span>` : ''}
+      <span class="cnt">${cnt}</span><span class="menos" data-acc="restar" data-t="${t.id}" data-o="${op}" title="Restar un voto">−1</span></button>`;
+  return `<div class="top"><h2>${esc(m.nombre)} · <span style="color:#b45309">En conteo</span></h2><span class="sp"></span>
+      <button class="btn ambar" data-acc="deshacer" ${ult ? '' : 'disabled'} title="Ctrl+Z">↶ Deshacer${ult ? ': ' + (ult[2] > 0 ? '+1 ' : '−1 ') + esc(ult[1] === 'B' ? 'Blanco' : ult[1] === 'N' ? 'Nulo' : 'Pl. ' + ult[1]) : ''}</button>
+      <button class="btn prim" data-acc="revisar">Revisar y cerrar mesa →</button></div>
+    <div class="tabs">${res.map(x => { const c = cuadre(x.total, x.urna); return `<button class="tab ${x.t.id === t.id ? 'on' : ''}" data-acc="tab" data-t="${x.t.id}" style="--c:${x.t.color}">
+        <b>${esc(x.t.nombre)}</b><span class="tc"><span>${x.total} / ${x.urna ?? '—'}</span><span class="chip ${c.cls}">${c.txt}</span></span></button>`; }).join('')}</div>
+    <div class="cuadrebar" style="--c:${t.color}"><b>${esc(t.nombre)}</b>
+      <span>Registradas: <span class="big">${r.total}</span></span><span>Urna: <span class="big">${r.urna ?? '—'}</span></span>
+      <span class="chip ${cq.cls}" style="font-size:14px">${cq.txt}</span></div>
+    <div class="grid">${r.planchas.map(p => tarjeta(p.n, p.n, p.nombre, p.sup, p.votos)).join('')}${tarjeta('B', 'B', 'Voto en blanco', '', r.B, true)}${tarjeta('N', 'N', 'Voto nulo', '', r.N, true)}</div>`;
+}
+function tablaTarjeton(r, editable, cerrando){
+  const c = cuadre(r.total, r.urna, cerrando);
+  return `<div class="rcard" style="--c:${r.t.color}"><h3>${esc(r.t.nombre)}</h3>
+    <table class="t"><thead><tr><th>N°</th><th>Principal</th><th class="n">Votos</th><th class="n">%</th></tr></thead><tbody>
+    ${r.planchas.map(p => `<tr><td>${p.n}</td><td>${esc(p.nombre)}</td><td class="n">${p.votos}</td><td class="n">${pct(p.votos, r.total)}</td></tr>`).join('')}
+    <tr><td>B</td><td>Voto en blanco</td><td class="n">${r.B}</td><td class="n">${pct(r.B, r.total)}</td></tr>
+    <tr><td>N</td><td>Voto nulo</td><td class="n">${r.N}</td><td class="n">${pct(r.N, r.total)}</td></tr>
+    <tr class="sub"><td></td><td>Total registrado</td><td class="n">${r.total}</td><td></td></tr></tbody></table>
+    <div class="urna">Papeletas en urna: ${editable ? `<input type="number" min="0" step="1" value="${r.urna ?? ''}" data-urna="${r.t.id}">` : `<b>${r.urna ?? '—'}</b>`}
+      <span class="chip ${c.cls}">${c.txt}</span></div></div>`;
+}
+function htmlRevision(m){
+  const abierta = m.estado === 'abierta';
+  const res = resumen(m.votos, m.papeletas);
+  const todos = res.every(r => r.urna != null && r.total === r.urna);
+  return `<div class="top"><h2>${esc(m.nombre)} · ${abierta ? '<span style="color:#b45309">Revisión antes del cierre</span>' : '<span style="color:#16a34a">Cerrada ✓</span>'}</h2><span class="sp"></span>
+      ${abierta ? `<button class="btn" data-acc="volverConteo">← Volver al conteo</button>` : ''}
+      <button class="btn" data-acc="imprimirMesa">🖨️ Imprimir mesa</button>
+      ${abierta ? `<button class="btn verde" data-acc="cerrarMesa">🔒 Cerrar mesa${todos ? '' : ' (hay diferencias)'}</button>` : `<button class="btn ambar" data-acc="reabrir">Reabrir mesa…</button>`}</div>
+    ${abierta ? `<div class="cuadrebar" style="--c:${todos ? '#16a34a' : '#d97706'}">${todos ? '✅ Todos los tarjetones cuadran con las papeletas de la urna.' : '⚠️ Revise los tarjetones marcados: lo registrado no coincide con las papeletas de la urna.'}</div>` : ''}
+    <div class="rev">${res.map(r => tablaTarjeton(r, abierta, true)).join('')}</div>
+    <div class="hist"><h3>Historial de la mesa (correcciones y eventos)</h3>
+      <ul>${m.historial.map(h => `<li><b>${esc(h.h)}</b> — ${esc(h.txt)}</li>`).join('')}</ul></div>`;
+}
+function htmlConsolidado(){
+  const c = consolidado(E);
+  const res = resumen(c.votos, c.papeletas);
+  const nombres = E.mesas.filter(m => m.estado === 'cerrada').map(m => esc(m.nombre)).join(', ');
+  return `<div class="top"><h2>Consolidado general · ${c.n} mesa${c.n === 1 ? '' : 's'} cerrada${c.n === 1 ? '' : 's'}</h2><span class="sp"></span>
+      <button class="btn" data-acc="imprimirConsolidado" ${c.n ? '' : 'disabled'}>🖨️ Imprimir consolidado</button></div>
+    <div class="cuadrebar" style="--c:#2563eb">Incluye solo mesas cerradas: ${nombres || '—'}${mesaAbierta() ? ' · <b>Hay una mesa abierta que aún no suma.</b>' : ''}</div>
+    <div class="rev">${res.map(r => tablaTarjeton(r, false, true)).join('')}</div>`;
+}
+function htmlNueva(){
+  const n = E.mesas.length + 1;
+  return `<div class="ovl"><div class="modal"><h3>Nueva mesa</h3>
+    <p>Antes de contar, escriba cuántas papeletas salieron de la urna de cada tarjetón (dato para el cuadre).</p>
+    <div class="frow"><label style="--c:#0f172a">Nombre o número de la mesa</label><input id="fNombre" value="Mesa ${n}"></div>
+    ${TARJETONES.map(t => `<div class="frow"><label style="--c:${t.color}">${esc(t.nombre)}</label><input id="fP_${t.id}" type="number" min="0" step="1" placeholder="papeletas"></div>`).join('')}
+    <div class="mact"><button class="btn" data-acc="cancelarNueva">Cancelar</button><button class="btn prim" data-acc="crearMesa">Iniciar conteo</button></div>
+  </div></div>`;
+}
+
+/* ---------- impresión ---------- */
+function imprimir(titulo, votos, papeletas, historial){
+  const res = resumen(votos, papeletas);
+  let h = `<h1>Unión Sindical Obrera – USO · Elecciones periodo 2026 – 2030</h1><h2>${esc(titulo)}</h2><div>Impreso: ${esc(new Date().toLocaleString('es-CO'))}</div>`;
+  for (const r of res){
+    const c = cuadre(r.total, r.urna, true);
+    h += `<h3>${esc(r.t.nombre)}</h3><table><thead><tr><th>N°</th><th>Principal</th><th>Suplente</th><th class="n">Votos</th><th class="n">%</th></tr></thead><tbody>` +
+      r.planchas.map(p => `<tr><td>${p.n}</td><td>${esc(p.nombre)}</td><td>${esc(p.sup)}</td><td class="n">${p.votos}</td><td class="n">${pct(p.votos, r.total)}</td></tr>`).join('') +
+      `<tr><td>B</td><td colspan="2">Voto en blanco</td><td class="n">${r.B}</td><td class="n">${pct(r.B, r.total)}</td></tr>` +
+      `<tr><td>N</td><td colspan="2">Voto nulo</td><td class="n">${r.N}</td><td class="n">${pct(r.N, r.total)}</td></tr>` +
+      `<tr><td></td><td colspan="2"><b>Total registrado</b></td><td class="n"><b>${r.total}</b></td><td></td></tr>` +
+      `<tr><td></td><td colspan="2">Papeletas en urna</td><td class="n">${r.urna ?? '—'}</td><td>${esc(c.txt)}</td></tr></tbody></table>`;
+  }
+  if (historial && historial.length) h += `<h3>Historial</h3><table>${historial.map(x => `<tr><td>${esc(x.h)}</td><td>${esc(x.txt)}</td></tr>`).join('')}</table>`;
+  h += `<div class="firmas"><div>Jurado</div><div>Jurado</div><div>Jurado</div></div>`;
+  document.getElementById('printArea').innerHTML = h;
+  window.print();
+}
+
+/* ---------- arranque del operador ---------- */
+function iniciarOperador(){
+  E = leerLS() || estadoInicial();
+  if (E.activa != null && !E.mesas[E.activa]) E.activa = E.mesas.length ? E.mesas.length - 1 : null;
+  $app.addEventListener('click', ev => {
+    const el = ev.target.closest('[data-acc]'); if (!el || el.disabled) return;
+    ev.stopPropagation();
+    const f = ACC[el.dataset.acc]; if (f) f(el);
+  });
+  document.getElementById('fileImp').addEventListener('change', ev => {
+      const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try {
+          const nuevo = JSON.parse(rd.result);
+          if (!valido(nuevo)) throw new Error('formato');
+          if (!confirm(`¿Reemplazar los datos actuales por el respaldo "${f.name}" (${nuevo.mesas.length} mesa(s))?`)) return;
+          E = nuevo; modo = 'conteo'; revisando = false; guardar(); render(); aviso('Respaldo importado.');
+        } catch (_){ aviso('El archivo no es un respaldo válido.', true); }
+      };
+      rd.readAsText(f);
+  });
+  $app.addEventListener('change', ev => {
+    const tid = ev.target.dataset && ev.target.dataset.urna;
+    if (tid){
+      const m = mesaActiva(); if (!m || m.estado !== 'abierta') return;
+      const raw = ev.target.value.trim(), v = Number(raw);
+      if (raw === '' || !Number.isInteger(v) || v < 0){ aviso('Número de papeletas inválido.', true); render(); return; }
+      const antes = m.papeletas[tid];
+      if (antes === v) return;
+      m.papeletas[tid] = v;
+      registrar(m, `Papeletas en urna corregidas · ${TMAP[tid].nombre}: ${antes} → ${v}`);
+      guardar(); render();
+    }
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.target.tagName === 'INPUT') { if (ev.key === 'Enter' && formNueva) ACC.crearMesa(); return; }
+    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === 'z'){ ev.preventDefault(); deshacer(); }
+    if (ev.key === 'Escape' && formNueva) ACC.cancelarNueva();
+  });
+  window.addEventListener('message', ev => {
+    if (ev.data && ev.data.tipo === 'holaUSO'){
+      const antes = Date.now() - ultimoLatido < 5000;
+      ventanaPub = ev.source; ultimoLatido = Date.now();
+      if (ev.data.v !== E.actualizado) difundir();
+      if (!antes) conexion();
+    }
+  });
+  setInterval(conexion, 2000);
+  render();
+}
+
+/* ===================================================================
+   PANTALLA PÚBLICA (videobeam)
+   =================================================================== */
+function iniciarPublico(){
+  document.title = 'Pantalla pública – Escrutinio USO';
+  let P = leerLS() || estadoInicial();
+  let clave = null;
+  const caches = {};
+  $app.innerHTML = `<div class="pub"><header class="pub-h">
+      <div class="pub-t">UNIÓN SINDICAL OBRERA – USO<br>ELECCIONES 2026 – 2030</div>
+      <div class="pub-m" id="pm"></div><div class="pub-s" id="ps"></div></header>
+    <main class="pub-g" id="pg"></main></div>
+    <button class="fsbtn" id="fs">⛶ Pantalla completa (F11)</button>`;
+  const pg = document.getElementById('pg'), pm = document.getElementById('pm'), ps = document.getElementById('ps'), fs = document.getElementById('fs');
+
+  function construir(){
+    pg.innerHTML = TARJETONES.map(t => `<section class="blk" data-t="${t.id}" style="--c:${t.color};--cb:${alfa(t.color, .28)}">
+      <div class="blk-h"><div class="blk-n">${esc(t.nombre)}</div>
+        <div class="blk-meta"><span><b class="tot">0</b> votos</span><span class="urn"></span><span class="tag">CONTANDO</span></div></div>
+      <div class="rows"></div>
+      <div class="especiales">
+        <div class="row e" data-o="B"><div class="bar"></div><div class="num">B</div><div class="nom">Voto en blanco</div><div class="val"><span class="vot">0</span><span class="pc"></span></div></div>
+        <div class="row e" data-o="N"><div class="bar"></div><div class="num">N</div><div class="nom">Voto nulo</div><div class="val"><span class="vot">0</span><span class="pc"></span></div></div>
+      </div></section>`).join('');
+    for (const t of TARJETONES) caches[t.id] = new Map();
+  }
+  function llenar(el, num, nombre, votos, total){
+    const prev = el.dataset.v;
+    el.querySelector('.num').textContent = num;
+    el.querySelector('.nom').textContent = nombre;
+    el.querySelector('.vot').textContent = votos;
+    el.querySelector('.pc').textContent = pct(votos, total);
+    el.querySelector('.bar').style.width = (total ? votos * 100 / total : 0) + '%';
+    if (prev !== undefined && Number(prev) < votos){ el.classList.remove('sube'); void el.offsetWidth; el.classList.add('sube'); }
+    el.dataset.v = votos;
+  }
+  function filas(cont, items, cache, total, animar){
+    const antes = new Map();
+    if (animar) for (const [k, el] of cache) antes.set(k, el.getBoundingClientRect().top);
+    const vivos = new Set();
+    for (const it of items){
+      let el = cache.get(it.n);
+      if (!el){
+        el = document.createElement('div'); el.className = 'row' + (animar ? ' nueva' : '');
+        el.innerHTML = '<div class="bar"></div><div class="num"></div><div class="nom"></div><div class="val"><span class="vot"></span><span class="pc"></span></div>';
+        cache.set(it.n, el);
+      }
+      vivos.add(it.n);
+      llenar(el, it.n, it.nombre, it.votos, total);
+      cont.appendChild(el);
+    }
+    for (const [k, el] of cache) if (!vivos.has(k)){ el.remove(); cache.delete(k); }
+    if (!animar) return;
+    for (const [k, el] of cache){
+      const a = antes.get(k); if (a == null) continue;
+      const d = a - el.getBoundingClientRect().top;
+      if (Math.abs(d) < 1) continue;
+      el.style.transition = 'none'; el.style.transform = `translateY(${d}px)`;
+      requestAnimationFrame(() => requestAnimationFrame(() => { el.style.transition = 'transform .65s cubic-bezier(.2,.8,.2,1)'; el.style.transform = ''; }));
+    }
+  }
+  function pintar(){
+    let votos, papeletas, titulo, estado, cls, activo = null;
+    const m = (P.activa != null) ? P.mesas[P.activa] : null;
+    if (P.proyeccion === 'consolidado'){
+      const c = consolidado(P);
+      votos = c.votos; papeletas = c.papeletas;
+      titulo = 'CONSOLIDADO GENERAL'; estado = `${c.n} MESA${c.n === 1 ? '' : 'S'} CERRADA${c.n === 1 ? '' : 'S'}`; cls = 'cons';
+    } else if (m){
+      votos = m.votos; papeletas = m.papeletas; titulo = m.nombre.toUpperCase();
+      if (m.estado === 'abierta'){ estado = '● EN CONTEO'; cls = 'vivo'; activo = P.tarjeton; } else { estado = 'MESA CERRADA ✓'; cls = 'cerr'; }
+    } else {
+      pm.textContent = ''; ps.textContent = ''; ps.className = 'pub-s'; clave = null;
+      pg.innerHTML = `<div class="pub-vacio" style="grid-column:1/-1"><div class="a">ESCRUTINIO</div><div class="b">Esperando el inicio del conteo…</div></div>`;
+      return;
+    }
+    const nuevaClave = P.proyeccion === 'consolidado' ? 'cons' : 'm' + m.id;
+    const animar = nuevaClave === clave;
+    if (!animar){ construir(); clave = nuevaClave; }
+    pm.textContent = titulo; ps.textContent = estado; ps.className = 'pub-s ' + cls;
+    for (const r of resumen(votos, papeletas)){
+      const blk = pg.querySelector(`.blk[data-t="${r.t.id}"]`);
+      blk.classList.toggle('activo', r.t.id === activo);
+      blk.querySelector('.tot').textContent = r.total;
+      blk.querySelector('.urn').textContent = r.urna != null ? `urna: ${r.urna}` : '';
+      filas(blk.querySelector('.rows'), ranking(r.planchas).slice(0, TOP), caches[r.t.id], r.total, animar);
+      llenar(blk.querySelector('.row.e[data-o="B"]'), 'B', 'Voto en blanco', r.B, r.total);
+      llenar(blk.querySelector('.row.e[data-o="N"]'), 'N', 'Voto nulo', r.N, r.total);
+    }
+  }
+  function recibir(nuevo){
+    if (!valido(nuevo)) return;
+    if (nuevo.actualizado === P.actualizado && clave !== null) return;
+    P = nuevo; pintar();
+  }
+  window.addEventListener('message', ev => { if (ev.data && ev.data.tipo === 'estadoUSO') recibir(ev.data.estado); });
+  window.addEventListener('storage', ev => { if (ev.key === CLAVE){ const s = leerLS(); if (s) recibir(s); } });
+  setInterval(() => {
+    if (window.opener){ try { window.opener.postMessage({ tipo:'holaUSO', v:P.actualizado }, '*'); } catch (_){} }
+    const s = leerLS(); if (s && s.actualizado > P.actualizado) recibir(s);
+  }, 1500);
+  if (window.opener){ try { window.opener.postMessage({ tipo:'holaUSO', v:-1 }, '*'); } catch (_){} }
+
+  fs.onclick = () => { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().catch(() => {}); };
+  let tOcultar;
+  const mostrarBoton = () => { if (document.fullscreenElement) { fs.classList.add('oculto'); return; } fs.classList.remove('oculto'); clearTimeout(tOcultar); tOcultar = setTimeout(() => fs.classList.add('oculto'), 3000); };
+  document.addEventListener('mousemove', mostrarBoton);
+  document.addEventListener('fullscreenchange', mostrarBoton);
+  mostrarBoton();
+  pintar();
+}
+
+if (ES_PUBLICO) iniciarPublico(); else iniciarOperador();
+</script>
+</body>
+</html>
