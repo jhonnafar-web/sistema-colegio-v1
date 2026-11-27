@@ -528,7 +528,7 @@ function htmlSide(m){
       <button class="sbtn" data-acc="imprimirConsolidado" ${cerradas ? '' : 'disabled'}>🖨️ Imprimir consolidado</button>
     </div>
     <div class="sgrp"><h2>Exportar y respaldo</h2>
-      <button class="sbtn" data-acc="excel" ${E.mesas.length ? '' : 'disabled'}>📊 Exportar a Excel (por mesa)</button>
+      <button class="sbtn" data-acc="excel" ${E.mesas.length ? '' : 'disabled'}>📊 Exportar a Excel</button>
       <button class="sbtn" data-acc="exportar">💾 Exportar respaldo (para importar)</button>
       <button class="sbtn" data-acc="importar">📂 Importar respaldo</button>
       <div class="conex">${guardadoOK ? '✔ Guardado automático activo' : '⚠ Falló el guardado automático'}</div>
@@ -692,27 +692,37 @@ function exportarExcel(){
   const cons = consolidado(E);
   const resMesas = E.mesas.map(m => resumen(m.votos, m.papeletas));
   const resCons = resumen(cons.votos, cons.papeletas);
-  const nombres = nombresHojas(['Por mesa', ...E.mesas.map(m => m.nombre)]);
-
-  // Hoja 1: matriz plancha × mesa
-  const f1 = [
-    [{ v:'Unión Sindical Obrera – USO · Escrutinio elecciones 2026 – 2030 · Resultados por mesa', s:4 }],
-    [`Generado: ${generado}`],
-    [`Mesas: ${E.mesas.length} (${cerradas.length} cerrada${cerradas.length === 1 ? '' : 's'}). La columna «Total» suma solo las mesas cerradas.`],
-    []
-  ];
+  const CORTO = { jdn:'Junta Directiva Nacional', sub:'Subdirectiva Cartagena', asa:'Asamblea Delegados', trr:'Tribunal Regional Ética', trn:'Tribunal Nacional Ética' };
+  const nombres = nombresHojas([...TARJETONES.map(t => CORTO[t.id] || t.nombre), 'Detalle', ...E.mesas.map(m => m.nombre)]);
+  const hojas = [];
   const encMesas = E.mesas.map(m => ({ v: m.nombre + (m.estado === 'abierta' ? ' (ABIERTA, no suma)' : ''), s:1 }));
+
+  // Una hoja por tarjetón: planchas × mesas
   TARJETONES.forEach((t, ti) => {
     const rc = resCons[ti];
-    f1.push([{ v:t.nombre, s:1 }, { v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, ...encMesas, { v:'Total', s:1 }, { v:'% del total', s:1 }]);
-    rc.planchas.forEach((p, pi) => f1.push([t.nombre, p.n, p.nombre, p.sup, ...resMesas.map(r => r[ti].planchas[pi].votos), { v:p.votos, s:3 }, { v:fracc(p.votos, rc.total), s:2 }]));
-    for (const [k, lbl] of ESPECIALES) f1.push([t.nombre, k === 'M' ? 'NM' : k, lbl, '', ...resMesas.map(r => r[ti][k]), { v:rc[k], s:3 }, { v:fracc(rc[k], rc.total), s:2 }]);
-    f1.push(['', '', { v:'Total registrado', s:3 }, '', ...resMesas.map(r => ({ v:r[ti].total, s:3 })), { v:rc.total, s:3 }, '']);
+    const f = [
+      [{ v:`${t.nombre} · Escrutinio por plancha y mesa`, s:4 }],
+      [`Unión Sindical Obrera – USO · Elecciones 2026 – 2030 · Generado: ${generado}`],
+      [`Mesas: ${E.mesas.length} (${cerradas.length} cerrada${cerradas.length === 1 ? '' : 's'}). La columna «Total» suma solo las mesas cerradas.`],
+      [],
+      [{ v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, ...encMesas, { v:'Total', s:1 }, { v:'% del total', s:1 }]
+    ];
+    rc.planchas.forEach((p, pi) => f.push([p.n, p.nombre, p.sup, ...resMesas.map(r => r[ti].planchas[pi].votos), { v:p.votos, s:3 }, { v:fracc(p.votos, rc.total), s:2 }]));
+    for (const [k, lbl] of ESPECIALES) f.push([k === 'M' ? 'NM' : k, lbl, '', ...resMesas.map(r => r[ti][k]), { v:rc[k], s:3 }, { v:fracc(rc[k], rc.total), s:2 }]);
+    f.push(['', { v:'Total registrado', s:3 }, '', ...resMesas.map(r => ({ v:r[ti].total, s:3 })), { v:rc.total, s:3 }, '']);
     if (E.mesas.some(m => m.papeletas && m.papeletas[t.id] != null))
-      f1.push(['', '', 'Papeletas en urna', '', ...resMesas.map(r => r[ti].urna ?? ''), rc.urna ?? '', '']);
-    f1.push([]);
+      f.push(['', 'Papeletas en urna', '', ...resMesas.map(r => r[ti].urna ?? ''), rc.urna ?? '', '']);
+    hojas.push({ nombre:nombres[ti], filas:f, anchos:[7, 36, 34, ...E.mesas.map(() => 14), 10, 11] });
   });
-  const hojas = [{ nombre:nombres[0], filas:f1, anchos:[34, 6, 34, 32, ...E.mesas.map(() => 14), 10, 11] }];
+
+  // Hoja Detalle: una fila por mesa y plancha (para filtrar / tablas dinámicas)
+  const fd = [[{ v:'Mesa', s:1 }, { v:'Estado mesa', s:1 }, { v:'Tarjetón', s:1 }, { v:'N° plancha', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, { v:'Votos', s:1 }, { v:'% en la mesa', s:1 }]];
+  E.mesas.forEach((m, mi) => resMesas[mi].forEach(r => {
+    const est = m.estado === 'cerrada' ? 'Cerrada' : 'Abierta';
+    r.planchas.forEach(p => fd.push([m.nombre, est, r.t.nombre, p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
+    for (const [k, lbl] of ESPECIALES) fd.push([m.nombre, est, r.t.nombre, k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
+  }));
+  hojas.push({ nombre:nombres[TARJETONES.length], filas:fd, anchos:[18, 12, 40, 11, 36, 34, 8, 13] });
 
   // Una hoja por mesa
   E.mesas.forEach((m, mi) => {
@@ -734,7 +744,7 @@ function exportarExcel(){
     });
     f.push([{ v:'Hora', s:1 }, { v:'Historial de la mesa', s:1 }]);
     m.historial.forEach(h => f.push([h.h, h.txt]));
-    hojas.push({ nombre:nombres[mi + 1], filas:f, anchos:[16, 44, 34, 10, 10] });
+    hojas.push({ nombre:nombres[TARJETONES.length + 1 + mi], filas:f, anchos:[16, 44, 34, 10, 10] });
   });
 
   const blob = libroXLSX(hojas);
