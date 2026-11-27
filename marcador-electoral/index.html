@@ -453,6 +453,7 @@ const ACC = {
     aviso('Respaldo descargado.');
   },
   importar(){ document.getElementById('fileImp').click(); },
+  excel(){ exportarExcel(); },
   reiniciar(){
     const r = prompt('Esto BORRA todas las mesas y votos.\nExporte un respaldo antes si lo necesita.\n\nEscriba BORRAR para confirmar:');
     if (r !== 'BORRAR') { aviso('Reinicio cancelado.'); return; }
@@ -526,8 +527,9 @@ function htmlSide(m){
       <button class="sbtn" data-acc="finalizar" ${abierta || !cerradas ? 'disabled' : ''}>🏁 Finalizar escrutinio y proyectar consolidado</button>
       <button class="sbtn" data-acc="imprimirConsolidado" ${cerradas ? '' : 'disabled'}>🖨️ Imprimir consolidado</button>
     </div>
-    <div class="sgrp"><h2>Respaldo</h2>
-      <button class="sbtn" data-acc="exportar">💾 Exportar respaldo (USB)</button>
+    <div class="sgrp"><h2>Exportar y respaldo</h2>
+      <button class="sbtn" data-acc="excel" ${E.mesas.length ? '' : 'disabled'}>📊 Exportar a Excel (por mesa)</button>
+      <button class="sbtn" data-acc="exportar">💾 Exportar respaldo (para importar)</button>
       <button class="sbtn" data-acc="importar">📂 Importar respaldo</button>
       <div class="conex">${guardadoOK ? '✔ Guardado automático activo' : '⚠ Falló el guardado automático'}</div>
     </div>
@@ -612,6 +614,136 @@ function htmlNueva(){
     <div class="frow"><label style="--c:#0f172a">Nombre o número de la mesa</label><input id="fNombre" value="Mesa ${n}"></div>
     <div class="mact"><button class="btn" data-acc="cancelarNueva">Cancelar</button><button class="btn prim" data-acc="crearMesa">Iniciar conteo</button></div>
   </div></div>`;
+}
+
+/* ---------- exportar a Excel (.xlsx generado sin librerías ni internet) ---------- */
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++){ let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(b){ let c = 0xFFFFFFFF; for (let i = 0; i < b.length; i++) c = CRC_T[(c ^ b[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function zipArchivos(files){
+  const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+  const d = new Date();
+  const fecha = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+  const hora_ = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1);
+  for (const f of files){
+    const nm = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data), sz = data.length;
+    const h = new DataView(new ArrayBuffer(30));
+    h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(10, hora_, true); h.setUint16(12, fecha, true);
+    h.setUint32(14, crc, true); h.setUint32(18, sz, true); h.setUint32(22, sz, true); h.setUint16(26, nm.length, true);
+    partes.push(new Uint8Array(h.buffer), nm, data);
+    const c = new DataView(new ArrayBuffer(46));
+    c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(12, hora_, true); c.setUint16(14, fecha, true);
+    c.setUint32(16, crc, true); c.setUint32(20, sz, true); c.setUint32(24, sz, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+    central.push(new Uint8Array(c.buffer), nm);
+    off += 30 + nm.length + sz;
+  }
+  const cd = central.reduce((a, b) => a + b.length, 0);
+  const e = new DataView(new ArrayBuffer(22));
+  e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cd, true); e.setUint32(16, off, true);
+  return new Blob([...partes, ...central, new Uint8Array(e.buffer)], { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+const xesc = v => String(v).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function colL(i){ let s = ''; i++; while (i){ const m = (i - 1) % 26; s = String.fromCharCode(65 + m) + s; i = Math.floor((i - 1) / 26); } return s; }
+/* Estilos: 0 normal · 1 encabezado · 2 porcentaje · 3 negrita · 4 título · 5 porcentaje en negrita */
+function hojaXML(filas, anchos){
+  let x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+  if (anchos) x += '<cols>' + anchos.map((w, i) => `<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+  x += '<sheetData>';
+  filas.forEach((fila, ri) => {
+    x += `<row r="${ri+1}">`;
+    fila.forEach((c, ci) => {
+      if (c == null || c === '') return;
+      const o = (typeof c === 'object') ? c : { v:c };
+      if (o.v == null || o.v === '') return;
+      const ref = colL(ci) + (ri + 1), st = o.s ? ` s="${o.s}"` : '';
+      if (typeof o.v === 'number') x += `<c r="${ref}"${st}><v>${o.v}</v></c>`;
+      else x += `<c r="${ref}"${st} t="inlineStr"><is><t xml:space="preserve">${xesc(o.v)}</t></is></c>`;
+    });
+    x += '</row>';
+  });
+  return x + '</sheetData></worksheet>';
+}
+function libroXLSX(hojas){
+  const NS = 'http://schemas.openxmlformats.org';
+  const files = [
+    { name:'[Content_Types].xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="${NS}/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${hojas.map((h, i) => `<Override PartName="/xl/worksheets/sheet${i+1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>` },
+    { name:'_rels/.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships"><Relationship Id="rId1" Type="${NS}/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>` },
+    { name:'xl/workbook.xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="${NS}/spreadsheetml/2006/main" xmlns:r="${NS}/officeDocument/2006/relationships"><sheets>${hojas.map((h, i) => `<sheet name="${xesc(h.nombre)}" sheetId="${i+1}" r:id="rId${i+1}"/>`).join('')}</sheets></workbook>` },
+    { name:'xl/_rels/workbook.xml.rels', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="${NS}/package/2006/relationships">${hojas.map((h, i) => `<Relationship Id="rId${i+1}" Type="${NS}/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i+1}.xml"/>`).join('')}<Relationship Id="rId${hojas.length+1}" Type="${NS}/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>` },
+    { name:'xl/styles.xml', data:`<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="${NS}/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="0.0%"/></numFmts><fonts count="3"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="14"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFDCE6F2"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="6"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/><xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/><xf numFmtId="164" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyNumberFormat="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>` },
+    ...hojas.map((h, i) => ({ name:`xl/worksheets/sheet${i+1}.xml`, data:hojaXML(h.filas, h.anchos) }))
+  ];
+  return zipArchivos(files);
+}
+function nombresHojas(bases){
+  const usados = new Set();
+  return bases.map(b => {
+    let base = String(b).replace(/[\[\]:*?\/\\]/g, '-').replace(/^'+|'+$/g, '').trim().slice(0, 31) || 'Hoja';
+    let n = base, k = 2;
+    while (usados.has(n.toLowerCase())){ const suf = ` (${k++})`; n = base.slice(0, 31 - suf.length) + suf; }
+    usados.add(n.toLowerCase()); return n;
+  });
+}
+const fracc = (x, tot) => tot ? Math.round(x / tot * 10000) / 10000 : 0;
+const ESPECIALES = [['B', 'Voto en blanco'], ['N', 'Voto nulo'], ['M', 'Voto no marcado']];
+function exportarExcel(){
+  if (!E.mesas.length){ aviso('Aún no hay mesas para exportar.', true); return; }
+  const generado = new Date().toLocaleString('es-CO');
+  const cerradas = E.mesas.filter(m => m.estado === 'cerrada');
+  const cons = consolidado(E);
+  const resMesas = E.mesas.map(m => resumen(m.votos, m.papeletas));
+  const resCons = resumen(cons.votos, cons.papeletas);
+  const nombres = nombresHojas(['Por mesa', ...E.mesas.map(m => m.nombre)]);
+
+  // Hoja 1: matriz plancha × mesa
+  const f1 = [
+    [{ v:'Unión Sindical Obrera – USO · Escrutinio elecciones 2026 – 2030 · Resultados por mesa', s:4 }],
+    [`Generado: ${generado}`],
+    [`Mesas: ${E.mesas.length} (${cerradas.length} cerrada${cerradas.length === 1 ? '' : 's'}). La columna «Total» suma solo las mesas cerradas.`],
+    []
+  ];
+  const encMesas = E.mesas.map(m => ({ v: m.nombre + (m.estado === 'abierta' ? ' (ABIERTA, no suma)' : ''), s:1 }));
+  TARJETONES.forEach((t, ti) => {
+    const rc = resCons[ti];
+    f1.push([{ v:t.nombre, s:1 }, { v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, ...encMesas, { v:'Total', s:1 }, { v:'% del total', s:1 }]);
+    rc.planchas.forEach((p, pi) => f1.push([t.nombre, p.n, p.nombre, p.sup, ...resMesas.map(r => r[ti].planchas[pi].votos), { v:p.votos, s:3 }, { v:fracc(p.votos, rc.total), s:2 }]));
+    for (const [k, lbl] of ESPECIALES) f1.push([t.nombre, k === 'M' ? 'NM' : k, lbl, '', ...resMesas.map(r => r[ti][k]), { v:rc[k], s:3 }, { v:fracc(rc[k], rc.total), s:2 }]);
+    f1.push(['', '', { v:'Total registrado', s:3 }, '', ...resMesas.map(r => ({ v:r[ti].total, s:3 })), { v:rc.total, s:3 }, '']);
+    if (E.mesas.some(m => m.papeletas && m.papeletas[t.id] != null))
+      f1.push(['', '', 'Papeletas en urna', '', ...resMesas.map(r => r[ti].urna ?? ''), rc.urna ?? '', '']);
+    f1.push([]);
+  });
+  const hojas = [{ nombre:nombres[0], filas:f1, anchos:[34, 6, 34, 32, ...E.mesas.map(() => 14), 10, 11] }];
+
+  // Una hoja por mesa
+  E.mesas.forEach((m, mi) => {
+    const f = [
+      [{ v:`Escrutinio · ${m.nombre}`, s:4 }],
+      [`Estado: ${m.estado === 'cerrada' ? 'CERRADA' : 'ABIERTA (resultado parcial)'}`],
+      [`Generado: ${generado}`],
+      []
+    ];
+    resMesas[mi].forEach(r => {
+      const c = cuadre(r.total, r.urna, true);
+      f.push([{ v:r.t.nombre, s:4 }]);
+      f.push([{ v:'N°', s:1 }, { v:'Principal', s:1 }, { v:'Suplente', s:1 }, { v:'Votos', s:1 }, { v:'%', s:1 }]);
+      ranking(r.planchas).forEach(p => f.push([p.n, p.nombre, p.sup, p.votos, { v:fracc(p.votos, r.total), s:2 }]));
+      for (const [k, lbl] of ESPECIALES) f.push([k === 'M' ? 'NM' : k, lbl, '', r[k], { v:fracc(r[k], r.total), s:2 }]);
+      f.push(['', { v:'Total registrado', s:3 }, '', { v:r.total, s:3 }, r.total ? { v:1, s:5 } : '']);
+      if (r.urna != null) f.push(['', 'Papeletas en urna', '', r.urna, c.txt]);
+      f.push([]);
+    });
+    f.push([{ v:'Hora', s:1 }, { v:'Historial de la mesa', s:1 }]);
+    m.historial.forEach(h => f.push([h.h, h.txt]));
+    hojas.push({ nombre:nombres[mi + 1], filas:f, anchos:[16, 44, 34, 10, 10] });
+  });
+
+  const blob = libroXLSX(hojas);
+  const d = new Date(), z = n => String(n).padStart(2, '0');
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `escrutinio-USO-${d.getFullYear()}${z(d.getMonth()+1)}${z(d.getDate())}-${z(d.getHours())}${z(d.getMinutes())}.xlsx`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  aviso('Excel descargado.');
 }
 
 /* ---------- impresión ---------- */
